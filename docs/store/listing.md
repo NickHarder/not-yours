@@ -59,3 +59,16 @@ to be placed in the plot-armor-site repository with a "Not Yours" section on `su
 
 Made from the built extension on made-up store pages, in the family's frames, by
 `node tools/make-store-images.ts` and `node tools/make-promo-videos.ts` after `npm run build`.
+
+| File | What it shows |
+|---|---|
+| `store/images/screenshot-1-effect.png` | "Buy doesn't always mean yours." The line under a made-up game's Add to Cart. |
+| `store/images/screenshot-2-before-after.png` | "See the small print at the Buy button." The purchase box without and with the line. |
+| `store/images/screenshot-3-rentals.png` | "See what renting costs instead." A made-up film with "Buying costs about 4 rentals." |
+| `store/images/screenshot-4-control.png` | "Choose the stores." The popup. |
+| `store/images/screenshot-5-privacy.png` | "Nothing leaves your browser." The welcome page. |
+| `store/images/promo-tile-440x280.png` | Small promo tile: icon and name, full bleed in slate. |
+| `store/images/marquee-tile-1400x560.png` | Marquee tile, in slate: icon, name, "An extension by Nick Harder" and the purchase box with the line. |
+| `store/promo-trailer.mp4` | 40 seconds, 1920x1080, with music in D major, for the listing's YouTube video: "You bought it.", a library emptying ("Then the store took it back."), the line at Buy, the family's blade cutting the bare purchase box as the labelled one flies in ("Know what Buy means."), the rental count, the stores, and the end card. |
+| `store/promo-video.mp4` | 15 seconds, 1280x720, with music, for X and LinkedIn: the library, the cut, the end card. |
+| `store/promo-short.mp4` | The same 15 seconds upright, 1080x1920, for Shorts, Reels and TikTok. |

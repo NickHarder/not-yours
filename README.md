@@ -32,6 +32,8 @@ npm run typecheck && npm run lint && npm test
 npm run e2e         # build, then the extension in Chromium on made-up store pages
 npm run package     # not-yours-<version>.zip for the Chrome Web Store
 node tools/make-icons.ts   # redraw the PNG icons from src/icons/*.svg
+node tools/make-store-images.ts    # after a build: the store screenshots and tiles
+node tools/make-promo-videos.ts    # after a build: the trailer, the 15-second cut and the upright short
 ```
 
 ## Layout
@@ -46,6 +48,7 @@ node tools/make-icons.ts   # redraw the PNG icons from src/icons/*.svg
 | `src/popup.*`, `src/welcome.html`, `src/privacy.html` | The family's popup, welcome page and privacy page. |
 | `tests/pages/` | Made-up store pages in each store's markup, for the unit and end-to-end tests. |
 | `docs/store/listing.md` | The Chrome Web Store listing, permission justifications and privacy answers. |
+| `store/`, `tools/make-store-images.ts`, `tools/make-promo-videos.ts` | The store images and videos, from the built extension on the made-up pages, in the family's shared frames (`tools/store-frames.ts`, `tools/promo-stage.ts`, `tools/promo-music.ts`) with the pinned Inter (OFL). |
 
 ## Look
 
