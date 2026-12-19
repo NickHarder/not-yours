@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <title>Not Yours</title>
+  <!-- The family's icon: a 96-pixel rounded square in the deep accent, centred in 128, a white glyph
+       and one bright mark. Here a price tag whose hole is an upright keyhole: what you bought is
+       locked to the store. -->
+  <rect x="16" y="16" width="96" height="96" rx="22" fill="#4a5568"/>
+  <g transform="rotate(-40 64 64)">
+    <path d="M30 64 L47 43 H92 a4 4 0 0 1 4 4 V81 a4 4 0 0 1 -4 4 H47 Z" fill="#ffffff" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>
+  </g>
+  <circle cx="55" cy="62" r="6.5" fill="#4a5568"/>
+  <path d="M51.5 64 H58.5 L60.5 77 H49.5 Z" fill="#4a5568"/>
+</svg>
