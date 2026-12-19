@@ -1,0 +1,61 @@
+# Not Yours
+
+A Chrome extension that puts one plain line under the Buy button of a digital store: **License,
+not a copy. The store can take this from your library.** Nothing leaves your browser.
+
+Part of the same family as No Sale, Plainlink, Plot Armor, Stand-In, Same Size and Pen Name: one
+quiet change to the page, made on your device.
+
+## What it does
+
+- On Kindle, Audible, Prime Video, Apple TV, Google Play, Fandango at Home, Steam, PlayStation
+  Store and Xbox, one line right after the purchase area of a paid digital item.
+- **Why?** at the end of the line opens two sentences in place: what the license means, and a real
+  case of a store taking things back.
+- Where a DRM-free copy may exist, a link to a search for it: GOG for games, ebooks.com for books,
+  Libro.fm for audiobooks. Films get none, since there is no common DRM-free film store.
+- Where a film is also for rent, how many rentals the purchase costs: "Buying costs about 4
+  rentals."
+- Quiet where you get a file to keep: free games, print books, MP3s. An ebook the store marks as
+  sold without DRM gets a softer line instead.
+- The toolbar popup: one switch, a switch per store, and the link and the rental count each on or
+  off.
+
+The plan it carries out is the project's "Plan: Not Yours" doc.
+
+## Build and try it
+
+```bash
+npm ci
+npm run build       # dist/: load it at chrome://extensions with Developer mode, "Load unpacked"
+npm run typecheck && npm run lint && npm test
+npm run e2e         # build, then the extension in Chromium on made-up store pages
+npm run package     # not-yours-<version>.zip for the Chrome Web Store
+node tools/make-icons.ts   # redraw the PNG icons from src/icons/*.svg
+```
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `src/stores.ts` | The store rules: the addresses, the test for a paid digital item, the Buy and Rent buttons found by their words, where the line goes. |
+| `src/label-view.ts` | The line's words, the "Why?" text and the copy-you-keep links. |
+| `src/money.ts` | Prices on buttons, and rentals per purchase. |
+| `src/settings.ts`, `src/store-ids.ts` | The switches, and the stores' names. |
+| `src/content-script.ts` | Reads the page, draws the line in its own shadow root, and redraws when the page or the settings change. |
+| `src/popup.*`, `src/welcome.html`, `src/privacy.html` | The family's popup, welcome page and privacy page. |
+| `tests/pages/` | Made-up store pages in each store's markup, for the unit and end-to-end tests. |
+| `docs/store/listing.md` | The Chrome Web Store listing, permission justifications and privacy answers. |
+
+## Look
+
+The family's brand guide: cream `#f5f1e8` and ink `#1f2430`, Not Yours's slate `#4a5568` and pale
+slate `#c3ccd9` on dark grounds. The icon is the 96 px slate tile with a white price tag whose hole
+is a keyhole. The line carries its own cream ground, so it reads the same on a white store page and
+on Steam's or PlayStation's dark one.
+
+## Not built yet
+
+- A bundled, reviewed list of titles that exist on GOG and DRM-free ebook stores, so the link
+  appears only where a copy exists.
+- Nintendo eShop, Epic Games Store, Kobo and YouTube movies.

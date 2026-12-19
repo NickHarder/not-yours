@@ -1,0 +1,41 @@
+# CI for Not Yours: strict types, Biome, the unit tests, and the built extension end to end in
+# Chromium, on every pull request and every push to main. Every action is named by its commit, with
+# the version beside it: a tag can be moved to other code, a commit cannot.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version-file: ./.nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - if: ${{ !cancelled() }}
+        run: npm run lint
+      - if: ${{ !cancelled() }}
+        run: npm test
+      - if: ${{ !cancelled() }}
+        run: npx playwright install --with-deps chromium
+      # Playwright's own Chromium, whose headless mode loads unpacked extensions.
+      - if: ${{ !cancelled() }}
+        run: npm run e2e
+      - if: ${{ !cancelled() }}
+        run: npm audit --audit-level=high
