@@ -259,7 +259,12 @@ chrome.storage.local.get(SETTINGS_KEY).then(
       if (!isOnlyOurs) {
         drawSoon();
       }
-    }).observe(document.documentElement, { childList: true, subtree: true });
+    }).observe(document.documentElement, {
+      childList: true,
+      // PlayStation turns "Subscribe" into "Add to Cart" by changing the words alone.
+      characterData: true,
+      subtree: true,
+    });
   },
   (error: unknown) => {
     console.error("Not Yours could not read its settings:", error);

@@ -162,6 +162,20 @@ describe("Not Yours, end to end", () => {
     });
   }
 
+  it("notices when only the words on the button change", async () => {
+    const page = await openWithLine("https://store.playstation.com/en-us/concept/1");
+    const say = (words: string) =>
+      page.evaluate((next) => {
+        const button = document.querySelector('[data-qa="mfeCtaMain#cta#action"] span');
+        (button?.firstChild as Text).data = next;
+      }, words);
+    await say("Subscribe");
+    await expect.poll(() => page.locator("not-yours-label").count(), { timeout: 5000 }).toBe(0);
+    await say("Add to Cart");
+    await expect.poll(() => page.locator("not-yours-label").count(), { timeout: 5000 }).toBe(1);
+    await page.close();
+  });
+
   it("draws on a page that never stops changing", async () => {
     const page = await context.newPage();
     await page.goto("https://store.steampowered.com/app/123/Example_Dungeon/");
