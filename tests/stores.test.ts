@@ -210,6 +210,33 @@ describe("the store rules", () => {
     ).toBeNull();
   });
 
+  it("reads Amazon's 2026 book page, which names the format beside the author", () => {
+    const address = "https://www.amazon.com/dp/B0EXAMPLE1";
+    const document = page("kindle-book-2026.html");
+    expect(readStorePage(document, address)).toMatchObject({
+      storeId: "kindle",
+      kind: "ebook",
+      buyPrice: { minorUnits: 1499 },
+    });
+    const price = document.querySelector(".apex-pricetopay-accessibility-label") as Element;
+    price.textContent = "$0.00 with 100 percent savings";
+    expect(readStorePage(document, address)).toBeNull();
+    expect(readStorePage(page("amazon-audiobook-2026.html"), address)).toMatchObject({
+      storeId: "audible",
+      kind: "audiobook",
+      buyPrice: { minorUnits: 2522 },
+    });
+  });
+
+  it("leaves a hardcover alone when its publisher is Audible Studios", () => {
+    const document = page("amazon-audiobook-2026.html");
+    const byline = document.getElementById("bylineInfo") as Element;
+    byline.textContent = "A. Writer (Author), Audible Studios (Publisher) Format: Hardcover";
+    const chosen = document.querySelector(".a-button-selected") as Element;
+    chosen.textContent = "Hardcover";
+    expect(readStorePage(document, "https://www.amazon.com/dp/0000000001")).toBeNull();
+  });
+
   it("leaves a free Kindle book alone, but not one that is free only with a subscription", () => {
     const address = "https://www.amazon.com/dp/B0EXAMPLE1";
     const document = page("kindle-book.html");

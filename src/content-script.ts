@@ -20,7 +20,7 @@ const SETTLE_MILLISECONDS = 400;
 const LONGEST_WAIT_MILLISECONDS = 2000;
 
 /** The narrowest place the line reads well in, in pixels. */
-const NARROWEST_LINE_PIXELS = 220;
+const NARROWEST_LINE_PIXELS = 200;
 
 /** A store that keeps taking the line away gets its way: the most times it is drawn at one address. */
 const MOST_DRAWS_PER_ADDRESS = 10;
@@ -149,10 +149,15 @@ function hasRoomAfter(candidate: Element): boolean {
   while (holder !== null && /^(inline|contents)$/.test(getComputedStyle(holder).display)) {
     holder = holder.parentElement;
   }
-  if (holder === null || holder.clientWidth < NARROWEST_LINE_PIXELS) {
+  if (holder === null) {
     return false;
   }
-  const { display, flexDirection } = getComputedStyle(holder);
+  const { display, flexDirection, paddingLeft, paddingRight } = getComputedStyle(holder);
+  const room =
+    holder.clientWidth - Number.parseFloat(paddingLeft) - Number.parseFloat(paddingRight);
+  if (room < NARROWEST_LINE_PIXELS) {
+    return false;
+  }
   return display.includes("flex")
     ? flexDirection.startsWith("column")
     : !/grid|table$|table-row/.test(display);
@@ -250,6 +255,7 @@ chrome.storage.local.get(SETTINGS_KEY).then(
     new MutationObserver((changes) => {
       const isOnlyOurs = changes.every(
         (change) =>
+          change.type === "childList" &&
           change.target instanceof Element &&
           (change.target.tagName.toLowerCase() === LABEL_TAG ||
             [...change.addedNodes, ...change.removedNodes].every(
@@ -263,6 +269,8 @@ chrome.storage.local.get(SETTINGS_KEY).then(
       childList: true,
       // PlayStation turns "Subscribe" into "Add to Cart" by changing the words alone.
       characterData: true,
+      // Amazon folds and unfolds its audiobook offers by changing a class alone.
+      attributeFilter: ["class"],
       subtree: true,
     });
   },

@@ -326,6 +326,25 @@ const STEAM_RULE: StoreRule = {
   },
 };
 
+/** The format an Amazon book page shows, in its older and its newer layout. */
+function amazonFormat(document: Document): string {
+  const byline = wordsAt(document, ["#bylineInfo"]) ?? "";
+  return (
+    [
+      "#productSubtitle",
+      "#productBinding",
+      "#tmmSwatches .selected",
+      "#tmmSwatches .a-button-selected",
+      "#tmm-grid-swatch-KINDLE.selected",
+      "#inline-twister-row-media_format .a-button-selected",
+    ]
+      .map((selector) => wordsAt(document, [selector]) ?? "")
+      // "by Andy Weir (Author) Format: Kindle Edition"; before it, a publisher may be "Audible Studios".
+      .concat(/\bFormat: (.*)$/.exec(byline)?.[1] ?? "")
+      .join(" ")
+  );
+}
+
 /** Amazon's product pages: Kindle books and Audible audiobooks, never print, music or video. */
 const AMAZON_BOOKS_RULE: StoreRule = {
   matchesAddress: (address) =>
@@ -333,15 +352,7 @@ const AMAZON_BOOKS_RULE: StoreRule = {
     /\/(dp|gp\/product|gp\/aw\/d)\//.test(address.pathname) &&
     !address.pathname.startsWith("/gp/video"),
   read(document, _address, { isShown, hasRoomAfter }) {
-    const format = [
-      "#productSubtitle",
-      "#productBinding",
-      "#tmmSwatches .selected",
-      "#tmmSwatches .a-button-selected",
-      "#tmm-grid-swatch-KINDLE.selected",
-    ]
-      .map((selector) => wordsAt(document, [selector]) ?? "")
-      .join(" ");
+    const format = amazonFormat(document);
     const kind: ItemKind | null = /audible|audiobook/i.test(format)
       ? "audiobook"
       : /kindle/i.test(format)
@@ -374,6 +385,8 @@ const AMAZON_BOOKS_RULE: StoreRule = {
     const priceWords =
       wordsAt(document, [
         "#kindle-price",
+        "#buybox .apex-pricetopay-accessibility-label",
+        "#audibleCashAccordionRow .adbl_bb_pay_price",
         "#tmmSwatches .selected .slot-price",
         "#corePriceDisplay_desktop_feature_div .a-offscreen",
         ".kindle-price .a-color-price",

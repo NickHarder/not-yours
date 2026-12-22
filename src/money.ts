@@ -10,8 +10,12 @@ export interface Money {
   readonly minorUnits: number;
 }
 
-/** A currency as stores write it, before or after the number. */
-const CURRENCY = "(?:[A-Z]{1,3})?[$£€¥₹₩₺₴₸₫฿₱₪]|zł|Kč|kr\\.?|руб\\.?|CHF|USD|EUR|GBP|Rp|RM|S/\\.?";
+/**
+ * A currency as stores write it, before or after the number. Letters count as part of a dollar sign
+ * only when they name a dollar ("CDN$"): Prime Video's button reads "Rent UHD$4.99".
+ */
+const CURRENCY =
+  "(?<![A-Za-z])(?:CDN|CLP|COL|AU|CA|HK|MX|NT|NZ|US|A|C|R|S)\\$|[$£€¥₹₩₺₴₸₫฿₱₪]|zł|Kč|kr\\.?|руб\\.?|CHF|USD|EUR|GBP|Rp|RM|S/\\.?";
 
 /** Digits, in groups of three or not, with an optional two-digit part. */
 const AMOUNT =
