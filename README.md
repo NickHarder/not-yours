@@ -13,12 +13,14 @@ quiet change to the page, made on your device.
 - **Why?** at the end of the line opens two sentences in place: what the license means, and a real
   case of a store taking things back.
 - Where a DRM-free copy may exist, a link to a search for it: GOG for games, ebooks.com for books,
-  Libro.fm for audiobooks. Films get none, since there is no common DRM-free film store.
+  Libro.fm for audiobooks. On PlayStation and Xbox it says "PC copy", since GOG sells for computers.
+  Films get none, since there is no common DRM-free film store.
 - Where a film is also for rent, how many rentals the purchase costs: "Buying costs about 4
   rentals."
 - Quiet where you get a file to keep: free games, print books, MP3s. An ebook the store marks as
   sold without DRM gets a softer line instead.
-- The toolbar popup: one switch, a switch per store, and the link and the rental count each on or
+- The toolbar popup: one switch, what happened on the open page with that store's switch, a switch
+  per store, and the link and the rental count each on or
   off.
 
 The plan it carries out is the project's "Plan: Not Yours" doc.
@@ -44,6 +46,7 @@ node tools/make-promo-videos.ts    # after a build: the trailer, the 15-second c
 | `src/label-view.ts` | The line's words, the "Why?" text and the copy-you-keep links. |
 | `src/money.ts` | Prices on buttons, and rentals per purchase. |
 | `src/settings.ts`, `src/store-ids.ts` | The switches, and the stores' names. |
+| `src/page-status.ts` | What the popup asks the open tab. |
 | `src/content-script.ts` | Reads the page, draws the line in its own shadow root, and redraws when the page or the settings change. |
 | `src/popup.*`, `src/welcome.html`, `src/privacy.html` | The family's popup, welcome page and privacy page. |
 | `tests/pages/` | Made-up store pages in each store's markup, for the unit and end-to-end tests. |
@@ -56,6 +59,12 @@ The family's brand guide: cream `#f5f1e8` and ink `#1f2430`, Not Yours's slate `
 slate `#c3ccd9` on dark grounds. The icon is the 96 px slate tile with a white price tag whose hole
 is a keyhole. The line carries its own cream ground, so it reads the same on a white store page and
 on Steam's or PlayStation's dark one.
+
+## Limits
+
+- Steam is read in any language. The other stores are read in English, and Amazon and Audible on
+  their .com stores only.
+- When a store changes its page so far that no Buy button is found, no line is drawn.
 
 ## Not built yet
 

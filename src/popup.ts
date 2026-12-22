@@ -62,7 +62,7 @@ function flipStore(storeId: StoreId, control: HTMLButtonElement): void {
 /** What happened on this page, in one line. */
 function pageStatusWords(): string {
   if (page === null) {
-    return "Open an item on one of its stores.";
+    return "Open an item on one of its stores. Already there? Reload the page.";
   }
   if (page.storeId === null) {
     return "No Buy button to label here.";

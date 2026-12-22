@@ -7,15 +7,12 @@ import { pageStatusFrom } from "../src/page-status.ts";
 
 describe("what a page says about itself", () => {
   it("reads a store page's answer", () => {
-    const status = { storeId: "steam", isLabeled: true };
+    const status = { storeId: "steam" };
     expect(pageStatusFrom(status)).toEqual(status);
   });
 
   it("is null without an answer, and drops what it doesn't know", () => {
     expect(pageStatusFrom(undefined)).toBeNull();
-    expect(pageStatusFrom({ storeId: "elsewhere", isLabeled: "yes" })).toEqual({
-      storeId: null,
-      isLabeled: false,
-    });
+    expect(pageStatusFrom({ storeId: "elsewhere" })).toEqual({ storeId: null });
   });
 });

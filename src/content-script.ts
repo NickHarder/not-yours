@@ -273,10 +273,7 @@ chrome.storage.local.get(SETTINGS_KEY).then(
 
 chrome.runtime.onMessage.addListener((question: unknown, _sender, answer) => {
   if (question === PAGE_STATUS_QUESTION) {
-    const status: PageStatus = {
-      storeId: storeHere,
-      isLabeled: drawnLine?.host.isConnected === true,
-    };
+    const status: PageStatus = { storeId: storeHere };
     answer(status);
   }
 });

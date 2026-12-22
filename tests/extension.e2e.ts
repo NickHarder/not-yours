@@ -104,7 +104,7 @@ async function axeViolations(page: Page, include?: string): Promise<string[]> {
   }, include)) as string[];
 }
 
-describe("Not Yours, end to end", () => {
+describe.concurrent("The line on store pages", () => {
   it("labels a Steam game after its purchase box, with a GOG link", async () => {
     const page = await openWithLine("https://store.steampowered.com/app/123/Example_Dungeon/");
     expect(await lineWords(page)).toBe(
@@ -170,9 +170,9 @@ describe("Not Yours, end to end", () => {
         (button?.firstChild as Text).data = next;
       }, words);
     await say("Subscribe");
-    await expect.poll(() => page.locator("not-yours-label").count(), { timeout: 5000 }).toBe(0);
+    await page.locator("not-yours-label").waitFor({ state: "detached", timeout: 5000 });
     await say("Add to Cart");
-    await expect.poll(() => page.locator("not-yours-label").count(), { timeout: 5000 }).toBe(1);
+    await page.locator("not-yours-label").waitFor({ timeout: 5000 });
     await page.close();
   });
 
@@ -223,7 +223,10 @@ describe("Not Yours, end to end", () => {
     expect(await page.locator("not-yours-label").count()).toBe(0);
     await page.close();
   });
+});
 
+// These change the settings every page shares, or read whole pages: one at a time.
+describe("The popup and the pages", () => {
   it("shows the store in front, and its switch, in the popup", async () => {
     const store = await openWithLine("https://store.steampowered.com/app/123/Example_Dungeon/");
     const popup = await context.newPage();
@@ -265,7 +268,7 @@ describe("Not Yours, end to end", () => {
     await popup.goto(`chrome-extension://${extensionId}/popup.html`);
     // Opened as a tab, the popup finds itself in front, not the store.
     expect(await popup.locator("#page-status").innerText()).toBe(
-      "Open an item on one of its stores.",
+      "Open an item on one of its stores. Already there? Reload the page.",
     );
     await popup.getByText("All stores").click();
     const steamSwitch = popup.getByRole("switch", { name: "Steam", exact: true });

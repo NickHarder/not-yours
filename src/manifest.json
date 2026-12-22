@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Not Yours",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Labels Buy buttons on Kindle, Steam, PlayStation and other stores that sell a license, not a copy. Nothing leaves your browser.",
   "icons": {
     "16": "icons/icon-16.png",

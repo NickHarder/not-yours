@@ -3,7 +3,7 @@
  * family's shared frames (`tools/store-frames.ts`, the same file in every extension of the family)
  * and in the brand guide's order: (1) the effect, the line under a game's Buy button; (2) the
  * purchase box without and with the line; (3) the rental count on a film; (4) the popup; (5)
- * privacy, the closing line over the welcome page. Then the 440x280 small promo tile and the
+ * privacy, the closing line over four facts. Then the 440x280 small promo tile and the
  * 1400x560 marquee tile. The store pages are the made-up ones in `tests/pages/`.
  *
  * Run after `npm run build`: `node tools/make-store-images.ts` (needs Playwright's Chromium).
@@ -24,6 +24,7 @@ import {
   marqueeTilePage,
   marqueeTileSizeInPixels,
   pictureAreaHeightInPixels,
+  privacyFactsPicture,
   screenshotPage,
   screenshotSizeInPixels,
   smallTilePage,
@@ -106,8 +107,8 @@ async function main(): Promise<void> {
         "One plain line, and a link to a copy you can keep.",
         beforeAfterPictures(
           notYours,
-          dataAddressOf(shots.boxBefore),
-          dataAddressOf(shots.boxAfter),
+          dataAddressOf(shots.narrowBoxBefore),
+          dataAddressOf(shots.narrowBoxAfter),
           pictureAreaHeightInPixels.withSubline,
         ),
       ),
@@ -119,26 +120,31 @@ async function main(): Promise<void> {
         "On films, it counts the rentals a purchase costs.",
         croppedPicture(
           dataAddressOf(shots.filmPage),
-          1060,
-          { x: 20, y: 200, width: 640, height: 250 },
-          1.6,
+          560,
+          { x: 20, y: 205, width: 520, height: 245 },
+          2,
         ),
       ),
     );
     writeStoreImage(
       "screenshot-4-control.png",
       await screenshot(
-        "Choose the stores.",
-        "Kindle, Audible, Prime Video, Apple TV, Google Play, Steam, PlayStation, Xbox and more.",
-        cardPicture(dataAddressOf(shots.popup), 320 * 1.4, pictureAreaHeightInPixels.withSubline),
+        "Turn it off for one store, or all.",
+        "The popup says what it did on this page.",
+        cardPicture(dataAddressOf(shots.popup), 720, pictureAreaHeightInPixels.withSubline),
       ),
     );
     writeStoreImage(
       "screenshot-5-privacy.png",
       await screenshot(
         familyClosingLine,
-        "No account, no server. It keeps only its switches.",
-        cardPicture(dataAddressOf(shots.welcome), 1000, pictureAreaHeightInPixels.withSubline),
+        null,
+        privacyFactsPicture(notYours, [
+          "No account, no server.",
+          "No network requests.",
+          "Reads only its eight stores.",
+          "Keeps only your switches.",
+        ]),
       ),
     );
     writeStoreImage(
@@ -153,7 +159,7 @@ async function main(): Promise<void> {
         marqueeTilePage(
           fontFaceCss,
           notYours,
-          cardPicture(dataAddressOf(shots.boxAfter), 720, 440),
+          cardPicture(dataAddressOf(shots.narrowBoxAfter), 720, 440),
         ),
       ),
     );
