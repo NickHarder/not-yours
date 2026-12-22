@@ -2,8 +2,8 @@
  * The pictures Not Yours's store images and promo videos are made of, taken from the real, built
  * extension in Chromium on the made-up store pages in `tests/pages/` (made-up titles, no store's
  * real look or listing), served at the stores' addresses: a game's purchase box without and with
- * the line (wide, close, and phone-wide), an ebook's box with it, a film page with the rental count, the line
- * alone, and the popup.
+ * the line, a film page with the rental count, a film's Buy button without and with the line, that
+ * line alone, and the popup.
  */
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,36 +17,43 @@ const REPOSITORY_ROOT = join(import.meta.dirname, "..");
 /** The made-up game and film pages, at the addresses the extension reads. */
 const GAME_ADDRESS = "https://store.steampowered.com/app/123/Example_Dungeon/";
 const FILM_ADDRESS = "https://www.amazon.com/gp/video/detail/B0FILM/";
-const BOOK_ADDRESS = "https://www.amazon.com/Example-Voyage/dp/B0EXAMPLE1";
 const SERVED_PAGES: Readonly<Record<string, string>> = {
   [GAME_ADDRESS]: "steam-game.html",
   [FILM_ADDRESS]: "prime-video-film.html",
-  [BOOK_ADDRESS]: "kindle-book.html",
 };
 
-/** Packs the made-up book page into one wide box: the cover, then the title over its Buy button. */
-const BOOK_BOX_CSS = `
-  #dp { display: grid !important; grid-template: auto 1fr / 118px 1fr; gap: 6px 26px !important; padding: 22px !important; }
-  #leftCol { grid-row: 1 / 3; width: 118px !important; height: auto !important; }
-  #leftCol::after { content: "The Example Voyage"; display: block; padding: 14px 12px; color: #fff; font: 700 17px/1.2 Georgia, serif; }
-  #rightCol { width: auto !important; border: 0 !important; padding: 0 !important; }
-  #tmmSwatches, #bookDescription_feature_div, #buybox > .a-button { display: none; }
-  #title { margin: 0; } #kindle-price { font-size: 20px !important; }
-  not-yours-label { margin-bottom: 0 !important; }`;
+/** The film page for the videos: its Buy button alone, in a column that lets the line read large. */
+const BUY_ONLY_ADDRESS = "https://www.amazon.com/gp/video/detail/B0FILMBUY/";
+const BUY_ONLY_CSS = `
+  .hero, h1, p, button:not([data-buy]) { display: none; }
+  main { padding: 14px 12px !important; width: 316px; box-sizing: border-box; }
+  button { width: 100%; font-size: 17px !important; font-weight: 700; background: #fff !important; color: #0f171e !important; }`;
+
+/** A part of a picture, in shares of the picture's width and height. */
+export interface PictureShare {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
 
 /** Every picture the store images and videos use. */
 export interface Shots {
   /** The game's purchase box and its line alone, in a window that lets them read largest. */
   readonly closeBox: Buffer;
-  readonly boxBefore: Buffer;
-  readonly boxAfter: Buffer;
-  /** The same box in a phone-wide window, for the upright video. */
+  /** The box in a phone-wide window, without and with the line. */
   readonly narrowBoxBefore: Buffer;
   readonly narrowBoxAfter: Buffer;
-  /** A made-up ebook's cover, title and Buy button, with the line. */
-  readonly bookBox: Buffer;
+  /** A film's Buy button, without and with the line under it; the same clip in both. */
+  readonly buyBefore: Buffer;
+  readonly buyAfter: Buffer;
+  /** Where the line starts in that clip, as a share of its height. */
+  readonly buyLineTop: number;
   readonly filmPage: Buffer;
+  /** That line alone. */
   readonly line: Buffer;
+  /** Its second sentence, row by row, as shares of the line's width and height. */
+  readonly takeBackRows: readonly PictureShare[];
   /** The popup over the game page, down to the page's own switch. */
   readonly popup: Buffer;
 }
@@ -82,6 +89,16 @@ export async function takeShots(): Promise<Shots> {
   try {
     await context.route("**/*", (route) => {
       const address = route.request().url();
+      if (address === BUY_ONLY_ADDRESS) {
+        const film = readFileSync(
+          join(REPOSITORY_ROOT, "tests/pages/prime-video-film.html"),
+          "utf8",
+        );
+        const body = film
+          .replace(/<button[^>]*>Rent[^<]*<\/button>/, "")
+          .replace('type="button">Buy', 'type="button" data-buy>Buy');
+        return route.fulfill({ contentType: "text/html", body });
+      }
       const fileName = SERVED_PAGES[address];
       if (fileName !== undefined) {
         const body = readFileSync(join(REPOSITORY_ROOT, "tests/pages", fileName), "utf8");
@@ -100,30 +117,55 @@ export async function takeShots(): Promise<Shots> {
     await game.setViewportSize({ width: 620, height: 600 });
     await game.goto(GAME_ADDRESS);
     await game.waitForTimeout(800);
-    const clip = await boxClip(game, 112);
-    const boxBefore = await game.screenshot({ clip });
     const narrow = await context.newPage();
     await narrow.setViewportSize({ width: 430, height: 600 });
     await narrow.goto(GAME_ADDRESS);
     await narrow.waitForTimeout(800);
     const narrowClip = await boxClip(narrow, 134);
     const narrowBoxBefore = await narrow.screenshot({ clip: narrowClip });
+
+    const buy = await context.newPage();
+    await buy.setViewportSize({ width: 316, height: 400 });
+    await buy.goto(BUY_ONLY_ADDRESS);
+    await buy.addStyleTag({ content: BUY_ONLY_CSS });
+    await buy.waitForTimeout(800);
+    const buyHeight = 142;
+    const buyClip = { x: 0, y: 0, width: 316, height: buyHeight };
+    const buyBefore = await buy.screenshot({ clip: buyClip });
     await switchOn(true);
+    await buy.locator("not-yours-label .label").waitFor();
+    const buyAfter = await buy.screenshot({ clip: buyClip });
+    const line = await buy.locator("not-yours-label .label").screenshot();
+    const { lineTop, takeBackRows } = await buy.evaluate(() => {
+      const label = document.querySelector("not-yours-label")?.shadowRoot?.querySelector(".label");
+      const sentence = label?.querySelector("strong")?.nextSibling;
+      if (!label || !sentence) {
+        throw new Error("the line has no second sentence");
+      }
+      const box = label.getBoundingClientRect();
+      const range = document.createRange();
+      const words = sentence.textContent ?? "";
+      range.setStart(sentence, words.length - words.trimStart().length);
+      range.setEnd(sentence, words.trimEnd().length);
+      return {
+        lineTop: box.top,
+        takeBackRows: [...range.getClientRects()]
+          .filter((row) => row.width > 8)
+          .map((row) => ({
+            left: (row.left - box.left) / box.width,
+            top: (row.top - box.top) / box.height,
+            width: row.width / box.width,
+            height: row.height / box.height,
+          })),
+      };
+    });
+    await buy.close();
     await narrow.locator("not-yours-label .label").waitFor();
     const narrowBoxAfter = await narrow.screenshot({ clip: narrowClip });
     await narrow.close();
     await game.locator("not-yours-label .label").waitFor();
-    const boxAfter = await game.screenshot({ clip });
-    const line = await game.locator("not-yours-label").screenshot();
     await game.setViewportSize({ width: 580, height: 600 });
     const closeBox = await game.screenshot({ clip: await boxClip(game, 112) });
-
-    const book = await context.newPage();
-    await book.setViewportSize({ width: 710, height: 400 });
-    await book.goto(BOOK_ADDRESS);
-    await book.addStyleTag({ content: BOOK_BOX_CSS });
-    await book.locator("not-yours-label .label").waitFor();
-    const bookBox = await book.locator("#dp").screenshot();
 
     const film = await context.newPage();
     await film.setViewportSize({ width: 560, height: 560 });
@@ -157,13 +199,14 @@ export async function takeShots(): Promise<Shots> {
     });
     return {
       closeBox,
-      boxBefore,
-      boxAfter,
       narrowBoxBefore,
       narrowBoxAfter,
-      bookBox,
+      buyBefore,
+      buyAfter,
+      buyLineTop: lineTop / buyHeight,
       filmPage,
       line,
+      takeBackRows,
       popup,
     };
   } finally {
