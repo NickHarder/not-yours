@@ -27,6 +27,8 @@ const SERVED_PAGES: Readonly<Record<string, string>> = {
   "https://store.steampowered.com/app/123/Example_Dungeon/": "steam-game.html",
   "https://store.steampowered.com/app/9/Example_Arena/": "steam-free.html",
   "https://www.amazon.com/Example-Voyage/dp/B0EXAMPLE1": "kindle-book.html",
+  "https://www.amazon.com/Example-Voyage/dp/B0EXAMPLE2": "kindle-book-2026.html",
+  "https://www.amazon.com/Example-Voyage/dp/B0EXAMPLE3": "amazon-audiobook-2026.html",
   "https://www.amazon.com/Example-Voyage/dp/0000000001": "amazon-paperback.html",
   "https://www.amazon.com/gp/video/detail/B0FILM/": "prime-video-film.html",
   "https://store.playstation.com/en-us/concept/1": "playstation-game.html",
@@ -174,6 +176,31 @@ describe.concurrent("The line on store pages", () => {
     await say("Add to Cart");
     await page.locator("not-yours-label").waitFor({ timeout: 5000 });
     await page.close();
+  });
+
+  it("sits right under Amazon's Buy button, inside its narrow purchase box", async () => {
+    const page = await openWithLine("https://www.amazon.com/Example-Voyage/dp/B0EXAMPLE2");
+    const line = await page.locator("not-yours-label").boundingBox();
+    const box = await page.locator("#buybox").boundingBox();
+    const buy = await page.locator("#one-click-button").boundingBox();
+    if (line === null || box === null || buy === null) {
+      throw new Error("the line, the box or the button isn't drawn");
+    }
+    expect(line.y - (buy.y + buy.height)).toBeGreaterThanOrEqual(8);
+    expect(line.y - (buy.y + buy.height)).toBeLessThan(20);
+    expect(line.x).toBeGreaterThan(box.x);
+    expect(line.x + line.width).toBeLessThan(box.x + box.width);
+    await page.close();
+  });
+
+  it("labels an Amazon audiobook once the offer to buy is chosen", async () => {
+    const storePage = await context.newPage();
+    await storePage.goto("https://www.amazon.com/Example-Voyage/dp/B0EXAMPLE3");
+    await storePage.waitForTimeout(1000);
+    expect(await storePage.locator("not-yours-label").count()).toBe(0);
+    await storePage.click("#choose-buy");
+    await storePage.locator("not-yours-label").waitFor({ state: "visible" });
+    await storePage.close();
   });
 
   it("draws on a page that never stops changing", async () => {

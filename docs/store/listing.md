@@ -53,8 +53,11 @@ No. Every script and rule is in the package.
 
 ## Data usage (privacy practices tab)
 
-- Does not collect any of the listed data types. Store pages are read in the page, in memory, and
-  nothing read is stored or transmitted.
+- Tick **Website content**: on the stores' pages it reads the item's title, format, description,
+  buttons and prices, in the page and in memory, to write its line. None of it is stored, and none
+  of it is sent anywhere.
+- Tick nothing else. It reads no name, address, payment detail, message, location, browsing history,
+  click or keystroke. The only thing it stores is its own switches, on the device.
 - Certify: not sold to third parties; not used or transferred for purposes unrelated to the single
   purpose; not used for creditworthiness or lending.
 

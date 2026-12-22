@@ -35,6 +35,9 @@ describe("prices", () => {
       expect(moneyIn(words), words).toEqual({ currencySymbol, minorUnits });
     }
     expect(moneyIn("Buy 4K")).toBeNull();
+    // Prime Video writes the quality and the price in elements of their own, with no space between.
+    expect(moneyIn("Rent UHD$4.99")).toEqual({ currencySymbol: "$", minorUnits: 499 });
+    expect(moneyIn("Rent HDR$4.99")).toEqual({ currencySymbol: "$", minorUnits: 499 });
   });
 
   it("reads the new price on a sale, and knows free from free with a subscription", () => {
