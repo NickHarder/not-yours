@@ -5,7 +5,7 @@
  */
 import { rentalsPerPurchase } from "./money.ts";
 import type { Settings } from "./settings.ts";
-import { STORE_OWNERS } from "./store-ids.ts";
+import { STORE_OWNERS, type StoreId } from "./store-ids.ts";
 import type { ItemKind, PageReading } from "./stores.ts";
 
 /** A link the line offers, with words that say where it goes. */
@@ -40,22 +40,27 @@ const RIGHT_TO: Readonly<Record<ItemKind, string>> = {
 /** A real case of each kind leaving people's libraries, with its year. */
 const WHAT_HAPPENED: Readonly<Record<ItemKind, string>> = {
   game: "Ubisoft took The Crew out of owners' libraries in 2024, after shutting its servers.",
-  film: "In 2026, 551 films and series left PlayStation libraries when a studio deal ended, bought ones included.",
-  ebook: "In 2025 Amazon ended the last way to save a Kindle book to your own computer.",
+  film: "In September 2026, 551 films and series left PlayStation libraries in parts of Europe when a studio deal ended, bought ones included.",
+  ebook:
+    "In 2025 Amazon stopped letting people save their Kindle books to a computer. Only books sold without DRM can be saved now.",
   audiobook:
     "Most stores' audiobooks play only in their own app, so you can't keep a copy outside it.",
 };
 
 /** A search for the title where DRM-free copies are sold, by kind; films have no such store. */
-function copyLinkFor(kind: ItemKind, title: string | null): CopyLink | null {
-  if (title === null) {
+function copyLinkFor(kind: ItemKind, storeId: StoreId, title: string): CopyLink | null {
+  if (title === "") {
     return null;
   }
   const query = encodeURIComponent(title);
   switch (kind) {
     case "game":
       return {
-        words: "Look for a DRM-free copy on GOG",
+        // GOG sells for computers only.
+        words:
+          storeId === "playstation" || storeId === "xbox"
+            ? "Look for a DRM-free PC copy on GOG"
+            : "Look for a DRM-free copy on GOG",
         address: `https://www.gog.com/en/games?query=${query}`,
       };
     case "ebook":
@@ -75,7 +80,7 @@ function copyLinkFor(kind: ItemKind, title: string | null): CopyLink | null {
 
 /** Long store titles carry edition words that spoil a search on another store. */
 const EDITION_WORDS =
-  /\s*[([](kindle edition|unabridged|abridged|digital (deluxe )?edition|pc|mac)[)\]]\s*/gi;
+  /\s*[([][^)\]]*\b(edition|unabridged|abridged|pc|mac|windows|xbox|ps4|ps5)\b[^)\]]*[)\]]\s*/gi;
 
 /**
  * The title as another store would know it: without edition words and anything after a colon
@@ -118,7 +123,7 @@ export function labelView(reading: PageReading, settings: Settings): LabelView {
     body: `${owner} can take this from your library.`,
     rentals: rentals === null ? null : `Buying costs about ${rentals} rentals.`,
     copyLink: settings.showCopyLinks
-      ? copyLinkFor(reading.kind, reading.title === null ? null : searchTitle(reading.title))
+      ? copyLinkFor(reading.kind, reading.storeId, searchTitle(reading.title ?? ""))
       : null,
     why: `Buy here means a license to ${RIGHT_TO[reading.kind]} in ${owner}'s apps, for as long as ${owner} keeps the rights. ${WHAT_HAPPENED[reading.kind]}`,
   };

@@ -16,15 +16,21 @@
   "content_scripts": [
     {
       "matches": [
-        "https://www.amazon.com/*",
+        "https://www.amazon.com/dp/*",
+        "https://www.amazon.com/*/dp/*",
+        "https://www.amazon.com/gp/product/*",
+        "https://www.amazon.com/gp/aw/d/*",
+        "https://www.amazon.com/gp/video/*",
         "https://www.primevideo.com/*",
         "https://www.audible.com/pd/*",
         "https://tv.apple.com/*",
         "https://play.google.com/store/*",
         "https://athome.fandango.com/*",
         "https://store.steampowered.com/app/*",
+        "https://store.steampowered.com/sub/*",
+        "https://store.steampowered.com/bundle/*",
         "https://store.playstation.com/*",
-        "https://www.xbox.com/*"
+        "https://www.xbox.com/*/games*"
       ],
       "js": ["content-script.js"],
       "run_at": "document_idle"

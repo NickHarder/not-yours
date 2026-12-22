@@ -80,9 +80,17 @@ function draw(): void {
 
 /** Save new settings and redraw. */
 async function save(next: Settings): Promise<void> {
+  const previous = settings;
   settings = next;
   draw();
-  await chrome.storage.local.set({ [SETTINGS_KEY]: next });
+  try {
+    await chrome.storage.local.set({ [SETTINGS_KEY]: next });
+  } catch (error: unknown) {
+    console.error("Not Yours could not save its settings:", error);
+    settings = previous;
+    draw();
+    summary.textContent = "Couldn't save that. Try again.";
+  }
 }
 
 mainSwitch.addEventListener("click", () => {
@@ -102,7 +110,7 @@ chrome.storage.local.get(SETTINGS_KEY).then(
   },
   (error: unknown) => {
     console.error("Not Yours could not read its settings:", error);
+    draw();
     summary.textContent = "Couldn't read the settings. Try reopening.";
   },
 );
-draw();

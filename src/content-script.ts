@@ -14,6 +14,15 @@ import { LABEL_TAG, readStorePage } from "./stores.ts";
 /** How long the page must be still before it is read again, in milliseconds. */
 const SETTLE_MILLISECONDS = 400;
 
+/** The longest a page that never stops changing (a carousel, a countdown) goes unread. */
+const LONGEST_WAIT_MILLISECONDS = 2000;
+
+/** The narrowest place the line reads well in, in pixels. */
+const NARROWEST_LINE_PIXELS = 220;
+
+/** A store that keeps taking the line away gets its way: the most times it is drawn at one address. */
+const MOST_DRAWS_PER_ADDRESS = 20;
+
 /**
  * The line's look, in the family's tokens with Not Yours's slate. It carries its own cream
  * ground, so it reads the same on a store's white page and on Steam's or PlayStation's dark one.
@@ -24,8 +33,8 @@ const LABEL_STYLE = `
   --ground: #f5f1e8; --ink: #1f2430; --muted: #4f5361; --accent: #4a5568;
   font: 13px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
   color: var(--ink); background: var(--ground);
-  border-left: 3px solid var(--accent); border-radius: 4px;
-  padding: 8px 12px; text-align: left;
+  border-inline-start: 3px solid var(--accent); border-radius: 4px;
+  padding: 8px 12px; text-align: start;
 }
 .label.drm-free { --accent: #1f6b45; }
 p { margin: 0; }
@@ -67,7 +76,6 @@ function element<Tag extends keyof HTMLElementTagNameMap>(
 /** Build the line's host element, with its shadow root filled in. */
 function buildLabel(view: LabelView): HTMLElement {
   const host = document.createElement(LABEL_TAG);
-  host.dataset.fingerprint = fingerprintOf(view);
   const shadow = host.attachShadow({ mode: "open" });
   const style = document.createElement("style");
   style.textContent = LABEL_STYLE;
@@ -126,51 +134,94 @@ function isShown(candidate: Element): boolean {
   return candidate.getClientRects().length > 0;
 }
 
+/**
+ * Whether a line right after an element gets a row of its own: the element is in the page's flow,
+ * and what holds it stacks its contents and is wide enough.
+ */
+function hasRoomAfter(candidate: Element): boolean {
+  const own = getComputedStyle(candidate);
+  if (own.position === "absolute" || own.position === "fixed" || own.float !== "none") {
+    return false;
+  }
+  let holder = candidate.parentElement;
+  while (holder !== null && /^(inline|contents)$/.test(getComputedStyle(holder).display)) {
+    holder = holder.parentElement;
+  }
+  if (holder === null || holder.clientWidth < NARROWEST_LINE_PIXELS) {
+    return false;
+  }
+  const { display, flexDirection } = getComputedStyle(holder);
+  return display.includes("flex")
+    ? flexDirection.startsWith("column")
+    : !/grid|table$|table-row/.test(display);
+}
+
 /** The settings, read once and kept up to date. */
 let settings: Settings | null = null;
+
+/** The line on the page now, and the words it carries. */
+let drawnLine: { readonly host: HTMLElement; readonly fingerprint: string } | null = null;
+
+/** How many times the line was drawn at the address the tab shows. */
+let draws = { address: "", count: 0 };
 
 /** Read the page and put the line where it belongs, or take it away. */
 function drawForThisPage(): void {
   if (settings === null) {
     return;
   }
-  const reading = readStorePage(document, location.href, isShown);
+  const reading = readStorePage(document, location.href, isShown, hasRoomAfter);
   const wanted =
     reading !== null && labelsStore(settings, reading.storeId)
       ? { anchor: reading.anchor, view: labelView(reading, settings) }
       : null;
-  for (const existing of document.querySelectorAll<HTMLElement>(LABEL_TAG)) {
-    const isRight =
-      wanted !== null &&
-      existing.previousElementSibling === wanted.anchor &&
-      existing.dataset.fingerprint === fingerprintOf(wanted.view);
-    if (!isRight) {
-      existing.remove();
+  const fingerprint = wanted === null ? "" : fingerprintOf(wanted.view);
+  const isRight =
+    wanted !== null &&
+    drawnLine?.fingerprint === fingerprint &&
+    drawnLine.host.previousElementSibling === wanted.anchor;
+  for (const line of document.querySelectorAll(LABEL_TAG)) {
+    if (!isRight || line !== drawnLine?.host) {
+      line.remove();
     }
   }
-  if (wanted === null) {
+  if (wanted === null || isRight) {
     return;
   }
-  const next = wanted.anchor.nextElementSibling;
-  if (next?.tagName.toLowerCase() === LABEL_TAG) {
+  if (draws.address !== location.href) {
+    draws = { address: location.href, count: 0 };
+  }
+  if (draws.count >= MOST_DRAWS_PER_ADDRESS) {
     return;
   }
-  wanted.anchor.after(buildLabel(wanted.view));
+  draws.count += 1;
+  drawnLine = { host: buildLabel(wanted.view), fingerprint };
+  wanted.anchor.after(drawnLine.host);
 }
 
 /** The pending read, if the page changed recently. */
 let pendingRead: ReturnType<typeof setTimeout> | undefined;
 
-/** Read again once the page has been still for a moment. */
+/** When the oldest change not yet read happened, or null when none waits. */
+let waitingSince: number | null = null;
+
+/** Read again once the page has been still for a moment, or has changed for long enough. */
 function drawSoon(): void {
+  const now = performance.now();
+  waitingSince ??= now;
+  const longestLeft = waitingSince + LONGEST_WAIT_MILLISECONDS - now;
   clearTimeout(pendingRead);
-  pendingRead = setTimeout(() => {
-    try {
-      drawForThisPage();
-    } catch (error: unknown) {
-      console.error("Not Yours could not read this page:", error);
-    }
-  }, SETTLE_MILLISECONDS);
+  pendingRead = setTimeout(
+    () => {
+      waitingSince = null;
+      try {
+        drawForThisPage();
+      } catch (error: unknown) {
+        console.error("Not Yours could not read this page:", error);
+      }
+    },
+    Math.max(0, Math.min(SETTLE_MILLISECONDS, longestLeft)),
+  );
 }
 
 chrome.storage.local.get(SETTINGS_KEY).then(
@@ -200,6 +251,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   const changed = changes[SETTINGS_KEY];
   if (areaName === "local" && changed !== undefined) {
     settings = settingsFrom(changed.newValue);
+    draws = { address: "", count: 0 };
     drawSoon();
   }
 });

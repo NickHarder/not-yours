@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { moneyIn, rentalsPerPurchase } from "../src/money.ts";
+import { lastMoneyIn, moneyIn, rentalsPerPurchase, saysFree } from "../src/money.ts";
 
 describe("prices", () => {
   it("reads prices as stores write them", () => {
@@ -17,6 +17,33 @@ describe("prices", () => {
     expect(moneyIn("Add to Cart")).toBeNull();
     expect(moneyIn("Try for $0.00")).toBeNull();
     expect(moneyIn("Free To Play")).toBeNull();
+  });
+
+  it("reads prices outside the United States", () => {
+    const readings: Array<[string, string, number]> = [
+      ["24,99€", "€", 2499],
+      ["Buy HD 14,99 €", "€", 1499],
+      ["59,99zł", "zł", 5999],
+      ["R$ 59,99", "R$", 5999],
+      ["CDN$ 25.99", "CDN$", 2599],
+      ["₹ 1,499", "₹", 149900],
+      ["¥ 2,800", "¥", 280000],
+      ["1.299,00 €", "€", 129900],
+      ["2 599 ₸", "₸", 259900],
+    ];
+    for (const [words, currencySymbol, minorUnits] of readings) {
+      expect(moneyIn(words), words).toEqual({ currencySymbol, minorUnits });
+    }
+    expect(moneyIn("Buy 4K")).toBeNull();
+  });
+
+  it("reads the new price on a sale, and knows free from free with a subscription", () => {
+    expect(lastMoneyIn("$13.99 $2.99 Ebook")?.minorUnits).toBe(299);
+    expect(moneyIn("-80% $9.99")?.minorUnits).toBe(999);
+    expect(saysFree("$0.00")).toBe(true);
+    expect(saysFree("Free")).toBe(true);
+    expect(saysFree("$0.00 or $4.99 to buy")).toBe(false);
+    expect(saysFree("Included")).toBe(false);
   });
 
   it("counts rentals per purchase, rounded, from two up", () => {

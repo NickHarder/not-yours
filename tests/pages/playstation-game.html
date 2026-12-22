@@ -1,6 +1,9 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Example Racer</title></head>
-<body><main>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Example Racer</title>
+<style>body{margin:0;font:14px Arial,sans-serif;background:#1f1f1f;color:#fff}nav{display:flex;gap:20px}main{display:flex}.pdp-cta{width:304px}.flex{display:flex;flex-direction:column}.toast{position:relative;height:34px}.slot{position:absolute;top:0;left:0;display:flex;width:304px}.slot button{flex:1;height:34px}</style></head>
+<body><nav><a href="#">Buy consoles</a><a href="#">Buy games</a></nav><main><div>
 <h1 data-qa="mfe-game-title#name">Example Racer</h1>
-<div data-qa="mfeCtaMain#offer0"><span data-qa="mfeCtaMain#offer0#finalPrice">$69.99</span>
-<button type="button" data-qa="mfeCtaMain#cta#action">Add to Cart</button></div>
-</main></body></html>
+<div class="pdp-cta"><div><div data-qa="mfeCtaMain" class="flex"><div>
+<label data-qa="mfeCtaMain#offer0"><span data-qa="mfeCtaMain#offer0#finalPrice">$69.99</span></label>
+<div data-qa="mfeCtaMain#cta"><div data-qa="inline-toast" class="toast"><div data-qa="inline-toast#slot1" class="slot">
+<button type="button" data-qa="mfeCtaMain#cta#action"><span>Add to Cart</span></button><button type="button">+</button></div></div></div>
+</div></div></div></div></div></main></body></html>
