@@ -6,7 +6,7 @@ Read `README.md` first. Before a commit: `npm run typecheck && npm run lint && n
 - Strict TypeScript, Biome, `.ts` suffixes on relative imports. Names say what the thing is; a doc
   comment on every module, class, function and exported constant.
 - Test first under `tests/` with vitest. Never weaken a test to make it pass.
-- `src/stores.ts`, `src/label-view.ts`, `src/money.ts` and `src/settings.ts` are pure: no `chrome`,
+- `src/stores.ts`, `src/label-view.ts`, `src/line-words.ts`, `src/money.ts` and `src/settings.ts` are pure: no `chrome`,
   no network. Each store rule has a made-up page in its markup under `tests/pages/`, never the
   store's look or a real listing.
 - A store rule finds the Buy button by its words inside the store's purchase area. When it can't

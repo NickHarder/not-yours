@@ -150,7 +150,7 @@ const UPRIGHT_CUT: Cut = {
 };
 
 /** The swap scene's moments, in seconds from its start in the trailer. */
-const SWAP_MOMENTS = { subtract: 0.6, after: 1.2, sub: 3.2 } as const;
+const SWAP_MOMENTS = { subtract: 0.6, after: 1.2, sub: 3.2, second: 4.6 } as const;
 
 /** How long `flownIn` and `slammedIn` take to land, in seconds (`tools/promo-stage.ts`). */
 const FLY_IN_SECONDS = 0.5;
@@ -300,9 +300,11 @@ function stageHtmlOf(layout: Layout, upright: boolean): string {
   <div class="scene" id="swap">
     ${boxHtml("swap-before", boxPicturesOn(layout).before, layout, false)}
     <div class="at" id="swap-camera" style="inset:0">${boxHtml("swap-after", boxPicturesOn(layout).after, layout, true)}</div>
+    ${upright ? "" : `<div class="at" id="swap-second-camera" style="inset:0">${boxHtml("swap-second", shots.bookBox, layout, true)}</div>`}
     ${subtractStrokeHtml("swap-stroke", BRAND, strokeBox)}
     ${caption("swap-caption", "Know what Buy means.")}
-    <div class="at centered sub pop" id="swap-sub" style="top:${layout.subTop}px">It never blocks the button. It just tells you.</div>
+    <div class="at" id="swap-sub-place" style="inset:0"><div class="at centered sub pop" id="swap-sub" style="top:${layout.subTop}px">It never blocks the button. It just tells you.</div></div>
+    <div class="at centered sub pop" id="swap-second-sub" style="top:${layout.subTop}px">The same line on games, books and films.</div>
   </div>
 
   ${
@@ -391,6 +393,18 @@ function animationsOf(cut: Cut): StageAnimation[] {
       const landsAt = at(SWAP_MOMENTS.after) + FLY_IN_SECONDS;
       animations.push(slammedIn("#swap-caption", landsAt - SLAM_SECONDS));
       animations.push(poppedIn("#swap-sub", at(SWAP_MOMENTS.sub)));
+      if (cut === TRAILER_CUT) {
+        // Halfway, another store's item takes its place: this isn't only about games.
+        const secondAt = at(SWAP_MOMENTS.second);
+        animations.push(shownUntil("#swap-camera", startSeconds, secondAt + FLY_IN_SECONDS));
+        animations.push(flownIn("#swap-second", secondAt));
+        animations.push(shownUntil("#swap-sub-place", startSeconds, secondAt));
+        animations.push(poppedIn("#swap-second-sub", secondAt + FLY_IN_SECONDS));
+        animations.push(
+          cameraMovedIn("#swap-second-camera", at(6), at(7.6), { x: 50, y: 62 }, 1.05),
+        );
+        continue;
+      }
       // Then the camera goes in on the line itself, so its words can be read.
       const cameraStarts = at(SWAP_MOMENTS.sub) + 1;
       animations.push(

@@ -92,12 +92,7 @@ async function main(): Promise<void> {
       await screenshot(
         "Buy doesn\u2019t always mean yours.",
         "Not Yours says so under the button.",
-        croppedPicture(
-          dataAddressOf(shots.gamePage),
-          620,
-          { x: 0, y: 200, width: 620, height: 320 },
-          1.5,
-        ),
+        cardPicture(dataAddressOf(shots.closeBox), 1120, pictureAreaHeightInPixels.withSubline),
       ),
     );
     writeStoreImage(
