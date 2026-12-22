@@ -103,10 +103,11 @@ function buttonsMatching(
   roots: readonly ParentNode[],
   wordsFit: (words: string) => boolean,
   isShown: VisibilityTest,
+  clickableSelector: string = CLICKABLE_SELECTOR,
 ): Element[] {
   const found: Element[] = [];
   for (const root of roots) {
-    for (const element of root.querySelectorAll(CLICKABLE_SELECTOR)) {
+    for (const element of root.querySelectorAll(clickableSelector)) {
       if (found.includes(element) || element.closest(LABEL_TAG) !== null) {
         continue;
       }
@@ -171,7 +172,21 @@ function bareHost(address: URL): string {
 
 /** Words that mark a button as something other than buying for yourself. */
 const NOT_A_PURCHASE =
-  /\b(gift|for others|wish ?list|sample|preview|trailer|free trial|try for)\b/i;
+  /\b(gift|for others|wish ?list|sample|preview|trailer|free trial|try for)\b|geschenk|cadeau|regal|presente|ギフト|선물/i;
+
+/**
+ * "Buy" and "Rent" as the stores' buttons say them, in the languages read on their live pages. They
+ * stand anywhere among the button's words ("Für 7,99 $ kaufen"), so they are used only where the
+ * store writes the price on the button, or inside its purchase area.
+ */
+const BUY_WORDS =
+  /(?<!\p{L})(buy|kaufen|acheter|comprar|acquista|kopen|köp|kup|satın al)(?!\p{L})|購入|購買|구매/iu;
+const RENT_WORDS =
+  /(?<!\p{L})(rent|ausleihen|leihen|louer|alquilar|alugar|noleggia|huren|hyr|wypożycz|kirala)(?!\p{L})|レンタル|租借|대여/iu;
+
+/** Google Play names the format on a book's button, and no "Buy": "$13.99 $2.99 Ebook". */
+const BOOK_WORDS =
+  /(?<!\p{L})(e-?book|e-boek|audiobook|hörbuch|livre audio|audiolibro|audiolivro|audioboek)(?!\p{L})|電子書籍|오디오북|オーディオブック/iu;
 
 /** The picture quality a film button names; "4K" and "UHD" are the same one. */
 function qualityIn(words: string): string | null {
@@ -187,6 +202,8 @@ interface ButtonRowStore {
   readonly kindOf: (address: URL) => ItemKind;
   /** Where the purchase buttons are, most specific first; none found means no line. */
   readonly scopeSelectors: readonly string[];
+  /** What to look for there, when it is narrower than everything a person can click. */
+  readonly clickableSelector?: string;
   readonly buyWords: RegExp;
   readonly rentWords: RegExp | null;
   /** The store writes the price on the button, so "Buy Tickets" in its menu is not a Buy button. */
@@ -211,15 +228,14 @@ function buttonRowRule(store: ButtonRowStore): StoreRule {
         pattern.test(words) &&
         !NOT_A_PURCHASE.test(words) &&
         (!store.priceIsOnButton || moneyIn(words) !== null);
-      const [buyButton] = buttonsMatching(roots, purchaseOnly(store.buyWords), layout.isShown);
+      const find = (pattern: RegExp): Element[] =>
+        buttonsMatching(roots, purchaseOnly(pattern), layout.isShown, store.clickableSelector);
+      const [buyButton] = find(store.buyWords);
       if (buyButton === undefined) {
         return null;
       }
       const buyWords = wordsOf(buyButton);
-      const rentButtons =
-        store.rentWords === null
-          ? []
-          : buttonsMatching(roots, purchaseOnly(store.rentWords), layout.isShown);
+      const rentButtons = store.rentWords === null ? [] : find(store.rentWords);
       const rentButton =
         rentButtons.find((button) => qualityIn(wordsOf(button)) === qualityIn(buyWords)) ??
         rentButtons[0];
@@ -340,7 +356,7 @@ function amazonFormat(document: Document): string {
     ]
       .map((selector) => wordsAt(document, [selector]) ?? "")
       // "by Andy Weir (Author) Format: Kindle Edition"; before it, a publisher may be "Audible Studios".
-      .concat(/\bFormat: (.*)$/.exec(byline)?.[1] ?? "")
+      .concat(/\bFormato?: (.*)$/.exec(byline)?.[1] ?? "")
       .join(" ")
   );
 }
@@ -353,7 +369,7 @@ const AMAZON_BOOKS_RULE: StoreRule = {
     !address.pathname.startsWith("/gp/video"),
   read(document, _address, { isShown, hasRoomAfter }) {
     const format = amazonFormat(document);
-    const kind: ItemKind | null = /audible|audiobook/i.test(format)
+    const kind: ItemKind | null = /audible|audiobook|audiolibro/i.test(format)
       ? "audiobook"
       : /kindle/i.test(format)
         ? "ebook"
@@ -370,8 +386,9 @@ const AMAZON_BOOKS_RULE: StoreRule = {
     const [buyButton] = buttonsMatching(
       roots,
       (words) =>
-        /^buy now with 1-click\b|^buy with 1-click\b|^buy now\b|^buy for\b/i.test(words) &&
-        !NOT_A_PURCHASE.test(words),
+        /^buy now with 1-click\b|^buy with 1-click\b|^buy now\b|^buy for\b|^comprar (ahora|en 1-clic)\b/i.test(
+          words,
+        ) && !NOT_A_PURCHASE.test(words),
       isShown,
     );
     // Other wordings ("Pre-order with 1-Click") keep the button's id.
@@ -417,6 +434,46 @@ const AMAZON_BOOKS_RULE: StoreRule = {
   },
 };
 
+/** "Subscribe" on PlayStation's button: PlayStation Plus is a subscription, sold as one. */
+const SUBSCRIBE_WORDS = /subscri|abonn|abbon|suscri|assin|subskry|購読|구독|訂閱/i;
+
+/**
+ * PlayStation, in any language: the chosen offer has a price, where a subscription's offer says
+ * "Included" and a free game's says "Free".
+ */
+const PLAYSTATION_RULE: StoreRule = {
+  matchesAddress: (address) =>
+    bareHost(address) === "store.playstation.com" && /\/(product|concept)\//.test(address.pathname),
+  read(document, _address, { isShown, hasRoomAfter }) {
+    const area = document.querySelector('[data-qa="mfeCtaMain"]');
+    const button = area?.querySelector('[data-qa="mfeCtaMain#cta#action"]') ?? null;
+    if (area === null || button === null || !isShown(button)) {
+      return null;
+    }
+    const chosen = [...area.querySelectorAll<HTMLInputElement>('input[type="radio"]')].findIndex(
+      (offer) => offer.checked,
+    );
+    const price = area.querySelector(
+      `[data-qa="mfeCtaMain#offer${Math.max(0, chosen)}#finalPrice"]`,
+    );
+    const buyPrice = price === null ? null : moneyIn(wordsOf(price));
+    const anchor = placeFor(area, hasRoomAfter);
+    if (buyPrice === null || anchor === null || SUBSCRIBE_WORDS.test(wordsOf(button))) {
+      return null;
+    }
+    return {
+      storeId: "playstation",
+      kind: "game",
+      title: wordsAt(document, ['[data-qa="mfe-game-title#name"]', "h1"]),
+      button,
+      anchor,
+      buyPrice,
+      rentPrice: null,
+      isDrmFree: false,
+    };
+  },
+};
+
 /** Every rule, in the order an address is tried. */
 const STORE_RULES: readonly StoreRule[] = [
   STEAM_RULE,
@@ -432,8 +489,8 @@ const STORE_RULES: readonly StoreRule[] = [
       '[data-automation-id="action-box"]',
       "main",
     ],
-    buyWords: /^buy\b/i,
-    rentWords: /^rent\b/i,
+    buyWords: BUY_WORDS,
+    rentWords: RENT_WORDS,
     priceIsOnButton: true,
     anchorSelectors: [
       '[data-testid="dv-action-box"]',
@@ -455,9 +512,10 @@ const STORE_RULES: readonly StoreRule[] = [
           ? "audiobook"
           : "film",
     scopeSelectors: ["body"],
-    // Films say "$24.99 Buy 4K"; books only "$13.99 $2.99 Ebook".
-    buyWords: /^buy\b|\d\S*\s+(buy|ebook|audiobook)\b/i,
-    rentWords: /\brent\b/i,
+    // The page's own purchase buttons; every title it suggests is a link with a price.
+    clickableSelector: "button",
+    buyWords: new RegExp(`${BUY_WORDS.source}|${BOOK_WORDS.source}`, "iu"),
+    rentWords: RENT_WORDS,
     priceIsOnButton: true,
     anchorSelectors: [],
     titleSelectors: ['h1[itemprop="name"]', "h1"],
@@ -478,20 +536,7 @@ const STORE_RULES: readonly StoreRule[] = [
     priceSelectors: [],
     drmFreeWords: null,
   }),
-  buttonRowRule({
-    id: "playstation",
-    hosts: ["store.playstation.com"],
-    pathFits: (path) => /\/(product|concept)\//.test(path),
-    kindOf: () => "game",
-    scopeSelectors: ['[data-qa="mfeCtaMain"]', '[data-qa^="mfeCtaMain"]'],
-    buyWords: /^(add to (cart|basket)|buy|purchase|pre-?order)\b/i,
-    rentWords: null,
-    priceIsOnButton: false,
-    anchorSelectors: ['[data-qa="mfeCtaMain"]'],
-    titleSelectors: ['[data-qa="mfe-game-title#name"]', "h1"],
-    priceSelectors: ['[data-qa$="finalPrice"]'],
-    drmFreeWords: null,
-  }),
+  PLAYSTATION_RULE,
   buttonRowRule({
     id: "xbox",
     hosts: ["xbox.com"],
@@ -499,7 +544,7 @@ const STORE_RULES: readonly StoreRule[] = [
     pathFits: (path) => /\/games\/store\/(?!([\w-]*-)?game-pass)/.test(path),
     kindOf: () => "game",
     scopeSelectors: ['[class*="ProductActionsPanel"]', '[class*="PurchaseButton"]'],
-    buyWords: /^(buy|pre-?order|add to (cart|basket))\b/i,
+    buyWords: new RegExp(`^(pre-?order|add to (cart|basket))\\b|${BUY_WORDS.source}`, "iu"),
     rentWords: null,
     priceIsOnButton: false,
     anchorSelectors: ['[class*="ProductActionsPanel"]'],

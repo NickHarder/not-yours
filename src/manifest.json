@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Not Yours",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Labels Buy buttons on Kindle, Steam, PlayStation and other stores that sell a license, not a copy. Nothing leaves your browser.",
   "icons": {
     "16": "icons/icon-16.png",
@@ -21,6 +21,7 @@
         "https://www.amazon.com/gp/product/*",
         "https://www.amazon.com/gp/aw/d/*",
         "https://www.amazon.com/gp/video/*",
+        "https://www.amazon.com/-/*/gp/video/*",
         "https://www.primevideo.com/*",
         "https://www.audible.com/pd/*",
         "https://play.google.com/store/*",

@@ -18,7 +18,7 @@ On most digital stores, Buy gets you a license, not a copy. Not Yours says so un
 - On films, how many rentals the purchase costs.
 - Quiet on free games, print books and music files, and softer on ebooks sold without DRM.
 - Works on Kindle, Audible, Prime Video, Google Play, Fandango at Home, Steam, PlayStation Store and Xbox. Turn off any store from the toolbar.
-- Reads Steam in any language, and the other stores in English. Amazon and Audible are the .com stores only.
+- Reads Steam and PlayStation Store in any language, Google Play, Prime Video and Xbox in many, and the rest in English. The line itself is in English. Amazon and Audible are the .com stores only, in English or, on Amazon, Spanish.
 
 Not Yours never blocks or delays a purchase. It keeps only its switches, has no server and makes no network requests. Nothing leaves your browser.
 
@@ -38,7 +38,7 @@ to a DRM-free alternative where one may exist.
 - **Host access through content scripts**, to read the item's title, format, description and Buy and
   Rent buttons, and draw the line under the Buy button. No other site is read. Where a store's
   addresses allow it, only its item pages are matched:
-  - www.amazon.com: product pages (`/dp/`, `/gp/product/`, `/gp/aw/d/`) and `/gp/video/`, never the
+  - www.amazon.com: product pages (`/dp/`, `/gp/product/`, `/gp/aw/d/`) and `/gp/video/`, in English or another language, never the
     cart, orders or account pages.
   - www.audible.com `/pd/`, play.google.com `/store/`, store.steampowered.com `/app/`, `/sub/` and
     `/bundle/`, www.xbox.com's games pages.

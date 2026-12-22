@@ -62,8 +62,10 @@ on Steam's or PlayStation's dark one.
 
 ## Limits
 
-- Steam is read in any language. The other stores are read in English, and Amazon and Audible on
-  their .com stores only.
+- Steam and PlayStation Store are read in any language. Google Play, Prime Video and Xbox are read
+  in the languages whose Buy words are in `src/stores.ts`, Amazon in English and Spanish, Audible
+  and Fandango in English. The line itself is in English.
+- Amazon and Audible are read on their .com stores only.
 - When a store changes its page so far that no Buy button is found, no line is drawn.
 
 ## Not built yet
