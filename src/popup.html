@@ -9,7 +9,7 @@
       :root {
         --ground: #f5f1e8;
         --ink: #1f2430;
-        --muted: #5d616d;
+        --muted: #666a76;
         --hairline: #e4ded1;
         --accent: #4a5568;
         --on-accent: #ffffff;
@@ -79,6 +79,23 @@
         margin: 0;
         padding: 0;
       }
+      summary {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+        cursor: pointer;
+        min-height: 24px;
+        line-height: 24px;
+      }
+      details[open] summary {
+        margin-bottom: 4px;
+      }
+      #store-here:not([hidden]) {
+        margin-top: 8px;
+      }
+      #store-here[hidden] {
+        display: none;
+      }
       li + li {
         margin-top: 4px;
       }
@@ -102,7 +119,8 @@
         cursor: default;
       }
       button:focus-visible,
-      a:focus-visible {
+      a:focus-visible,
+      summary:focus-visible {
         outline: 3px solid var(--ink);
         outline-offset: 2px;
       }
@@ -132,9 +150,19 @@
         </div>
         <p class="hint" id="summary">Says when Buy gets you a license the store can take back.</p>
       </section>
-      <section aria-labelledby="stores-heading">
-        <h2 id="stores-heading">Stores</h2>
-        <ul id="stores"></ul>
+      <section aria-labelledby="page-heading">
+        <h2 id="page-heading">This page</h2>
+        <p id="page-status" role="status"></p>
+        <div class="switch-row" id="store-here" hidden>
+          <span id="store-here-label"></span>
+          <button type="button" role="switch" aria-checked="true" aria-labelledby="store-here-label" id="store-here-switch">On</button>
+        </div>
+      </section>
+      <section>
+        <details>
+          <summary>All stores</summary>
+          <ul id="stores"></ul>
+        </details>
       </section>
       <section aria-labelledby="extras-heading">
         <h2 id="extras-heading">On the line</h2>

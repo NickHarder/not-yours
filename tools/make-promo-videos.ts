@@ -4,7 +4,7 @@
  * codes (the icon in the corner from the first frame, the subtract blade that cuts the old thing in
  * two, the shared end card with "An extension by Nick Harder"):
  *
- * - `promo-trailer.mp4`: 40 seconds, 1920x1080, with music (`tools/promo-music.ts`, in D major),
+ * - `promo-trailer.mp4`: 30 seconds, 1920x1080, with music (`tools/promo-music.ts`, in D major),
  *   for the listing's YouTube video: a library of things you bought, emptying one by one ("Then
  *   the store took it back."); the line at the Buy button; the subtract, which cuts the bare
  *   purchase box in two and brings in the one with the line ("Know what Buy means."); the rental
@@ -27,6 +27,7 @@ import { STORE_NAMES } from "../src/store-ids.ts";
 import { beatSeconds, type MusicPlan, promoMusicWav } from "./promo-music.ts";
 import { takeShots } from "./promo-shots.ts";
 import {
+  cameraMovedIn,
   cornerIconHtml,
   cornerIconShown,
   endCardAnimations,
@@ -58,8 +59,7 @@ const STILLS_ARGUMENT_INDEX = process.argv.indexOf("--stills");
 const STILLS_FOLDER =
   STILLS_ARGUMENT_INDEX >= 0 ? process.argv[STILLS_ARGUMENT_INDEX + 1] : undefined;
 
-/** Not Yours's slate and pale slate (`src/icons/icon.svg`), and the family's muted text. */
-const MUTED_COLOR = "#666a76";
+/** Not Yours's slate and pale slate (`src/icons/icon.svg`). */
 const ACCENT_COLOR = "#4a5568";
 const BRIGHT_ACCENT_COLOR = "#c3ccd9";
 
@@ -104,7 +104,7 @@ const LIBRARY = [
 const PLACES = Object.values(STORE_NAMES);
 
 /** The scenes, in order; a cut plays some of them. */
-const SCENE_NAMES = ["library", "hold", "swap", "control", "sites", "close"] as const;
+const SCENE_NAMES = ["library", "swap", "control", "sites", "close"] as const;
 type SceneName = (typeof SCENE_NAMES)[number];
 
 /** A cut of the video: when each scene starts and ends, its stage, its size and its file. */
@@ -120,21 +120,20 @@ interface Cut {
 /** The trailer: the plan's beat sheet. */
 const TRAILER_CUT: Cut = {
   fileName: "promo-trailer.mp4",
-  totalSeconds: 40,
+  totalSeconds: 30,
   upright: false,
   scale: 1.5,
   sceneSeconds: {
-    library: [0, 8],
-    hold: [8, 14],
-    swap: [14, 21],
-    control: [21, 27],
-    sites: [27, 33],
-    close: [33, 40],
+    library: [0, 5],
+    swap: [5, 13],
+    control: [13, 19],
+    sites: [19, 25],
+    close: [25, 30],
   },
 };
 
 /** The 15-second cuts: the library, the swap, the end card. */
-const SHORT_SCENES = { library: [0, 5.5], swap: [5.5, 10], close: [10, 15] } as const;
+const SHORT_SCENES = { library: [0, 4], swap: [4, 10], close: [10, 15] } as const;
 const SHORT_CUT: Cut = {
   fileName: "promo-video.mp4",
   totalSeconds: 15,
@@ -195,7 +194,13 @@ interface Layout {
   readonly captionTop: number;
   readonly captionSize: number;
   /** The library grid: its top, columns, tile size and gap. */
-  readonly library: { top: number; columns: number; tileWidth: number; gap: number };
+  readonly library: {
+    top: number;
+    columns: number;
+    tileWidth: number;
+    tileHeight: number;
+    gap: number;
+  };
   /** The purchase box in the swap: its top and width. */
   readonly box: { top: number; width: number };
   /** Where the line under the picture goes. */
@@ -207,24 +212,23 @@ const WIDE_LAYOUT: Layout = {
   height: stageSize.height,
   captionTop: 64,
   captionSize: 58,
-  library: { top: 196, columns: 6, tileWidth: 176, gap: 22 },
-  box: { top: 178, width: 760 },
-  subTop: 622,
+  library: { top: 172, columns: 3, tileWidth: 340, tileHeight: 208, gap: 24 },
+  box: { top: 180, width: 1060 },
+  subTop: 640,
 };
 const UPRIGHT_LAYOUT: Layout = {
   width: uprightStageSize.width,
   height: uprightStageSize.height,
   captionTop: 190,
   captionSize: 52,
-  library: { top: 400, columns: 3, tileWidth: 196, gap: 24 },
+  library: { top: 340, columns: 2, tileWidth: 300, tileHeight: 200, gap: 24 },
   box: { top: 420, width: 664 },
   subTop: 1000,
 };
 
 /** The library grid, each tile a made-up cover with a title, and a "Removed" stamp. */
 function libraryHtml(layout: Layout): string {
-  const { top, columns, tileWidth, gap } = layout.library;
-  const tileHeight = Math.round(tileWidth * 1.34);
+  const { top, columns, tileWidth, tileHeight, gap } = layout.library;
   const gridWidth = columns * tileWidth + (columns - 1) * gap;
   const left = (layout.width - gridWidth) / 2;
   return LIBRARY.map((item, itemIndex) => {
@@ -244,9 +248,17 @@ function boxHtml(id: string, picture: Buffer, layout: Layout, hidden: boolean): 
     style="left:${left}px;top:${layout.box.top}px;width:${layout.box.width}px${hidden ? ";opacity:0" : ""}">`;
 }
 
+/** The purchase box pictures for a layout: from a phone-wide window when it is upright. */
+function boxPicturesOn(layout: Layout): { before: Buffer; after: Buffer } {
+  return layout.width < layout.height
+    ? { before: shots.narrowBoxBefore, after: shots.narrowBoxAfter }
+    : { before: shots.boxBefore, after: shots.boxAfter };
+}
+
 /** The height of the purchase box picture on a layout. */
 function boxHeightOn(layout: Layout): number {
-  return (cssHeightOf(shots.boxBefore) * layout.box.width) / cssWidthOf(shots.boxBefore);
+  const { before } = boxPicturesOn(layout);
+  return (cssHeightOf(before) * layout.box.width) / cssWidthOf(before);
 }
 
 /** The pictures beside the captions in the wide-only scenes. */
@@ -254,15 +266,8 @@ const SIDE_PICTURE_WIDTH = 640;
 const SIDE_PICTURE_LEFT = 1280 - 60 - SIDE_PICTURE_WIDTH;
 
 /** The part of the film page the control scene shows: the title, the buttons and the line. */
-const FILM_CROP = { x: 20, y: 205, width: 620, height: 240 } as const;
+const FILM_CROP = { x: 20, y: 205, width: 520, height: 245 } as const;
 const FILM_SCALE = SIDE_PICTURE_WIDTH / FILM_CROP.width;
-
-/** What the line says, one point each, beside it in the hold scene. */
-const HOLD_LINES = [
-  "One line under the Buy button.",
-  "Why? says what the license means.",
-  "A link to a copy you can keep.",
-];
 
 /** The stage for a layout: every scene, the corner icon. */
 function stageHtmlOf(layout: Layout, upright: boolean): string {
@@ -278,15 +283,11 @@ function stageHtmlOf(layout: Layout, upright: boolean): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
   ${familyFontFaceCss(REPOSITORY_ROOT)}
   ${familyStageCss(layout.width, layout.height)}
-  .caption { font-size: ${layout.captionSize}px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.08; padding: 0 40px; }
-  .sub { font-size: 27px; font-weight: 500; color: ${MUTED_COLOR}; line-height: 1.35; padding: 0 40px; }
-  .window { border-radius: 14px; overflow: hidden; box-shadow: 0 24px 60px rgba(40, 36, 28, .22); }
   .tile { border-radius: 12px; color: #fff; padding: 14px; box-shadow: 0 18px 40px rgba(40, 36, 28, .22); overflow: hidden; }
   .tile-kind { font-size: 15px; font-weight: 600; opacity: .75; text-transform: uppercase; letter-spacing: .06em; }
   .tile-title { position: absolute; left: 14px; right: 14px; bottom: 16px; font-size: 22px; font-weight: 800; line-height: 1.1; }
   .stamp-place { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
   .stamp { transform: rotate(-12deg); border: 3px solid #fff; border-radius: 8px; padding: 4px 10px; font-size: 22px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; background: rgba(31,36,48,.55); }
-  .place { display: inline-block; margin: 10px 12px; padding: 16px 28px; border-radius: 999px; background: #fff; font-size: 34px; font-weight: 700; box-shadow: 0 10px 30px rgba(40, 36, 28, .14); }
 </style></head><body>
   ${cornerIconHtml(BRAND)}
 
@@ -294,24 +295,12 @@ function stageHtmlOf(layout: Layout, upright: boolean): string {
     ${caption("library-question", "You bought it.")}
     ${caption("library-answer", "Then the store took it back.")}
     ${libraryHtml(layout)}
-    <div class="at centered sub pop" id="library-sub" style="top:${layout.subTop}px">Buy often gets you a license, and licenses end.</div>
+    <div class="at centered sub pop" id="library-sub" style="top:${layout.subTop}px">Often, Buy only gets you a license.</div>
   </div>
 
-  ${
-    upright
-      ? ""
-      : `<div class="scene" id="hold">
-    <div class="at" style="left:80px;top:170px;width:${SIDE_PICTURE_LEFT - 120}px">
-      <div class="caption pop" id="hold-caption" style="padding:0">Not Yours says so at Buy.</div>
-      ${HOLD_LINES.map((line, lineIndex) => `<div class="sub pop" id="hold-line-${lineIndex}" style="padding:0;margin-top:${lineIndex === 0 ? 40 : 12}px">${line}</div>`).join("")}
-    </div>
-    <img class="at window pop" id="hold-box" src="${dataAddressOf(shots.boxAfter, "image/png")}" style="left:${SIDE_PICTURE_LEFT}px;top:200px;width:${SIDE_PICTURE_WIDTH}px" alt="">
-  </div>`
-  }
-
   <div class="scene" id="swap">
-    ${boxHtml("swap-before", shots.boxBefore, layout, false)}
-    ${boxHtml("swap-after", shots.boxAfter, layout, true)}
+    ${boxHtml("swap-before", boxPicturesOn(layout).before, layout, false)}
+    <div class="at" id="swap-camera" style="inset:0">${boxHtml("swap-after", boxPicturesOn(layout).after, layout, true)}</div>
     ${subtractStrokeHtml("swap-stroke", BRAND, strokeBox)}
     ${caption("swap-caption", "Know what Buy means.")}
     <div class="at centered sub pop" id="swap-sub" style="top:${layout.subTop}px">It never blocks the button. It just tells you.</div>
@@ -325,11 +314,11 @@ function stageHtmlOf(layout: Layout, upright: boolean): string {
       <div class="caption pop" id="control-caption" style="padding:0">See what renting costs instead.</div>
       <div class="sub pop" id="control-sub" style="padding:0;margin-top:28px">On films, it counts the rentals a purchase costs.</div>
     </div>
-    <div class="at window pop" id="control-film" style="left:${SIDE_PICTURE_LEFT}px;top:200px;width:${SIDE_PICTURE_WIDTH}px;height:${FILM_CROP.height * FILM_SCALE}px"><img src="${dataAddressOf(shots.filmPage, "image/png")}" alt="" style="position:absolute;left:${-FILM_CROP.x * FILM_SCALE}px;top:${-FILM_CROP.y * FILM_SCALE}px;width:${cssWidthOf(shots.filmPage) * FILM_SCALE}px"></div>
+    <div class="at window pop" id="control-film" style="left:${SIDE_PICTURE_LEFT}px;top:200px;width:${SIDE_PICTURE_WIDTH}px;height:${FILM_CROP.height * FILM_SCALE}px"><img id="control-film-page" src="${dataAddressOf(shots.filmPage, "image/png")}" alt="" style="position:absolute;left:${-FILM_CROP.x * FILM_SCALE}px;top:${-FILM_CROP.y * FILM_SCALE}px;width:${cssWidthOf(shots.filmPage) * FILM_SCALE}px"></div>
   </div>
 
   <div class="scene" id="sites">
-    ${caption("sites-caption", "Wherever Buy means rent.")}
+    ${caption("sites-caption", "Eight stores. One plain line.")}
     <div class="at centered" style="top:200px;padding:0 90px">
       ${PLACES.map((name, placeIndex) => `<span class="place pop" id="place-${placeIndex}">${name}</span>`).join("")}
     </div>
@@ -372,9 +361,9 @@ function animationsOf(cut: Cut): StageAnimation[] {
     animations.push(sceneShown(`#${sceneName}`, startSeconds, endSeconds, cut.totalSeconds));
     if (sceneName === "library") {
       // Each item goes at least six frames after the last, so they read as a sequence.
-      const removalGap = Math.max(6 / 30, 0.55 * pace);
-      const removedAt = (itemIndex: number): number => at(1.6) + itemIndex * removalGap;
-      const answerAt = removedAt(LIBRARY.length - 1) + 0.5 * pace;
+      const removalGap = Math.max(6 / 30, 0.33 * pace);
+      const removedAt = (itemIndex: number): number => at(0.8) + itemIndex * removalGap;
+      const answerAt = removedAt(LIBRARY.length - 1) + 0.4 * pace;
       animations.push(shownUntil("#library-question", startSeconds, answerAt));
       LIBRARY.forEach((_item, itemIndex) => {
         const removal = removedAt(itemIndex);
@@ -389,19 +378,12 @@ function animationsOf(cut: Cut): StageAnimation[] {
           selector: `#tile-${itemIndex}`,
           keyframes: [
             { at: removal + 0.15, opacity: 1, filter: "grayscale(0)" },
-            { at: removal + 0.55, opacity: 0.35, filter: "grayscale(1)" },
+            { at: removal + 0.45, opacity: 0.35, filter: "grayscale(1)" },
           ],
         });
       });
       animations.push(slammedIn("#library-answer", answerAt));
       animations.push(poppedIn("#library-sub", answerAt + 0.5 * pace));
-    }
-    if (sceneName === "hold") {
-      animations.push(shownOnCut("#hold-caption", startSeconds));
-      animations.push(poppedIn("#hold-box", at(0.4), "translateY(60px) scale(.94)"));
-      HOLD_LINES.forEach((_line, lineIndex) => {
-        animations.push(poppedIn(`#hold-line-${lineIndex}`, at(1.6 + lineIndex * 0.9)));
-      });
     }
     if (sceneName === "swap") {
       animations.push(
@@ -412,11 +394,19 @@ function animationsOf(cut: Cut): StageAnimation[] {
       const landsAt = at(SWAP_MOMENTS.after) + FLY_IN_SECONDS;
       animations.push(slammedIn("#swap-caption", landsAt - SLAM_SECONDS));
       animations.push(poppedIn("#swap-sub", at(SWAP_MOMENTS.sub)));
+      // Then the camera goes in on the line itself, so its words can be read.
+      const cameraStarts = at(SWAP_MOMENTS.sub) + 1;
+      animations.push(
+        cut.upright
+          ? cameraMovedIn("#swap-camera", cameraStarts, cameraStarts + 1.6, { x: 50, y: 50 }, 1.08)
+          : cameraMovedIn("#swap-camera", cameraStarts, cameraStarts + 1.6, { x: 50, y: 60 }, 1.08),
+      );
     }
     if (sceneName === "control") {
       animations.push(shownOnCut("#control-caption", startSeconds));
       animations.push(poppedIn("#control-film", at(0.4), "translateY(60px) scale(.94)"));
       animations.push(poppedIn("#control-sub", at(1.8)));
+      animations.push(cameraMovedIn("#control-film-page", at(2.4), at(4), { x: 50, y: 85 }, 1.03));
     }
     if (sceneName === "sites") {
       animations.push(shownOnCut("#sites-caption", startSeconds));

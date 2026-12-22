@@ -15,6 +15,7 @@ function reading(overrides: Partial<PageReading>): PageReading {
     storeId: "steam",
     kind: "game",
     title: "Example Dungeon",
+    button: document.createElement("button"),
     anchor: document.createElement("div"),
     buyPrice: { currencySymbol: "$", minorUnits: 2499 },
     rentPrice: null,
@@ -81,6 +82,11 @@ describe("the line", () => {
     expect(audiobook.copyLink?.address).toBe("https://libro.fm/search?q=The%20Example%20Voyage");
   });
 
+  it("says the GOG copy is for a PC on a console's store", () => {
+    const view = labelView(reading({ storeId: "xbox" }), DEFAULT_SETTINGS);
+    expect(view.copyLink?.words).toBe("Look for a DRM-free PC copy on GOG");
+  });
+
   it("has no link when the page has no title", () => {
     expect(labelView(reading({ title: null }), DEFAULT_SETTINGS).copyLink).toBeNull();
   });
@@ -105,6 +111,7 @@ describe("the line", () => {
     expect(searchTitle("Example Dungeon™ - Digital Deluxe Edition")).toBe("Example Dungeon");
     expect(searchTitle("The Example Voyage (Kindle Edition)")).toBe("The Example Voyage");
     expect(searchTitle("Example Atlas: Maps of Nowhere")).toBe("Example Atlas");
+    expect(searchTitle("Example Racer (Xbox One & Xbox Series X|S)")).toBe("Example Racer");
     expect(searchTitle("Example Racer")).toBe("Example Racer");
   });
 });

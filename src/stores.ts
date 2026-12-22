@@ -4,10 +4,10 @@
  * words inside the store's purchase area, so a redesign moves the line rather than breaking it, and
  * when nothing matches nothing is drawn: a wrong line is worse than none.
  *
- * Pure DOM reading: no `chrome`, no network. The content script passes a visibility test; the unit
- * tests pass one that sees everything, since their pages have no layout.
+ * Pure DOM reading: no `chrome`, no network. The content script passes its layout tests; the unit
+ * tests mostly pass none, since their pages have no layout.
  */
-import { type Money, moneyIn } from "./money.ts";
+import { lastMoneyIn, type Money, moneyIn, saysFree } from "./money.ts";
 import type { StoreId } from "./store-ids.ts";
 
 /** What is being sold, which decides the explanation and the copy-you-keep link. */
@@ -19,6 +19,8 @@ export interface PageReading {
   readonly kind: ItemKind;
   /** The item's title, for the copy-you-keep search; null when the page has none. */
   readonly title: string | null;
+  /** The Buy button, which the line must stay clear of. */
+  readonly button: Element;
   /** The element the line goes right after. */
   readonly anchor: Element;
   readonly buyPrice: Money | null;
@@ -30,19 +32,27 @@ export interface PageReading {
 /** Whether an element is drawn on screen. */
 export type VisibilityTest = (element: Element) => boolean;
 
+/** Whether a line put right after an element gets its own row, wide enough to read. */
+export type RoomTest = (element: Element) => boolean;
+
+/** What a rule may ask about the page's layout. */
+interface Layout {
+  readonly isShown: VisibilityTest;
+  readonly hasRoomAfter: RoomTest;
+}
+
 /** One store's rule. */
 interface StoreRule {
-  readonly id: StoreId | "amazon-books";
   matchesAddress(address: URL): boolean;
-  read(document: Document, address: URL, isShown: VisibilityTest): PageReading | null;
+  read(document: Document, address: URL, layout: Layout): PageReading | null;
 }
 
 /** The element name of Not Yours's own line; anything inside it is never read as the store's. */
 export const LABEL_TAG = "not-yours-label";
 
-/** Everything a person can click. */
+/** Everything a person can click; `adbl-button` is Audible's own button element. */
 const CLICKABLE_SELECTOR =
-  'button, a, input[type="submit"], input[type="button"], [role="button"], [role="link"]';
+  'button, a, input[type="submit"], input[type="button"], [role="button"], [role="link"], adbl-button';
 
 /** An element's words as a person or screen reader meets them, whitespace collapsed. */
 export function wordsOf(element: Element): string {
@@ -112,15 +122,46 @@ function buttonsMatching(
   return found;
 }
 
-/** The roots to search: the first selector that finds anything, or the whole page. */
-function searchRoots(document: Document, scopeSelectors: readonly string[]): ParentNode[] {
+/** The purchase areas to search: what the first selector that finds anything finds. */
+function searchRoots(document: Document, scopeSelectors: readonly string[]): Element[] {
   for (const selector of scopeSelectors) {
     const scoped = [...document.querySelectorAll(selector)];
     if (scoped.length > 0) {
       return scoped;
     }
   }
-  return [document];
+  return [];
+}
+
+/** How far out from the purchase area the line may go before it would read as something else's. */
+const MOST_STEPS_OUTWARD = 12;
+
+/**
+ * Where the line goes: after the purchase area, or after the nearest element around it that leaves
+ * the line a row of its own. Stores lay buttons out side by side in narrow boxes, where a line
+ * would be squeezed or would push a button aside.
+ */
+function placeFor(purchaseArea: Element, hasRoomAfter: RoomTest): Element | null {
+  let place: Element | null = purchaseArea;
+  for (let steps = 0; place !== null && steps <= MOST_STEPS_OUTWARD; steps += 1) {
+    if (place === place.ownerDocument.body) {
+      return null;
+    }
+    if (hasRoomAfter(place)) {
+      return place;
+    }
+    place = place.parentElement;
+  }
+  return null;
+}
+
+/** The smallest element that holds both, or the first when there is no second. */
+function smallestAround(first: Element, second: Element | undefined): Element {
+  let around: Element | null = first;
+  while (second !== undefined && around !== null && !around.contains(second)) {
+    around = around.parentElement;
+  }
+  return around ?? first;
 }
 
 /** A host name, without a leading "www.". */
@@ -132,54 +173,76 @@ function bareHost(address: URL): string {
 const NOT_A_PURCHASE =
   /\b(gift|for others|wish ?list|sample|preview|trailer|free trial|try for)\b/i;
 
+/** The picture quality a film button names; "4K" and "UHD" are the same one. */
+function qualityIn(words: string): string | null {
+  const quality = /\b(SD|HD|UHD|4K)(?![a-z])/.exec(words)?.[1] ?? null;
+  return quality === "4K" ? "UHD" : quality;
+}
+
 /** How a button-row store is read: its buttons sit together in a purchase area. */
 interface ButtonRowStore {
   readonly id: StoreId;
   readonly hosts: readonly string[];
   readonly pathFits: (path: string) => boolean;
-  readonly kindOf: (address: URL) => ItemKind | null;
-  /** Where the purchase buttons are, most specific first; none found means the whole page. */
+  readonly kindOf: (address: URL) => ItemKind;
+  /** Where the purchase buttons are, most specific first; none found means no line. */
   readonly scopeSelectors: readonly string[];
   readonly buyWords: RegExp;
   readonly rentWords: RegExp | null;
-  /** The container the line goes after, from the Buy button outward; none means the button's parent. */
+  /** The store writes the price on the button, so "Buy Tickets" in its menu is not a Buy button. */
+  readonly priceIsOnButton: boolean;
+  /** The purchase area the line goes after; none found means the smallest box around the buttons. */
   readonly anchorSelectors: readonly string[];
   readonly titleSelectors: readonly string[];
+  /** Where the price is, inside the purchase area, when it isn't on the button. */
   readonly priceSelectors: readonly string[];
+  /** The store's own words for an ebook without DRM, or null when it has none. */
+  readonly drmFreeWords: RegExp | null;
 }
 
 /** The rule for a button-row store. */
 function buttonRowRule(store: ButtonRowStore): StoreRule {
   return {
-    id: store.id,
     matchesAddress: (address) =>
       store.hosts.includes(bareHost(address)) && store.pathFits(address.pathname),
-    read(document, address, isShown) {
-      const kind = store.kindOf(address);
-      if (kind === null) {
-        return null;
-      }
+    read(document, address, layout) {
       const roots = searchRoots(document, store.scopeSelectors);
       const purchaseOnly = (pattern: RegExp) => (words: string) =>
-        pattern.test(words) && !NOT_A_PURCHASE.test(words);
-      const [buyButton] = buttonsMatching(roots, purchaseOnly(store.buyWords), isShown);
+        pattern.test(words) &&
+        !NOT_A_PURCHASE.test(words) &&
+        (!store.priceIsOnButton || moneyIn(words) !== null);
+      const [buyButton] = buttonsMatching(roots, purchaseOnly(store.buyWords), layout.isShown);
       if (buyButton === undefined) {
         return null;
       }
-      const rentWords = store.rentWords;
-      const [rentButton] =
-        rentWords === null ? [] : buttonsMatching(roots, purchaseOnly(rentWords), isShown);
-      const anchor =
-        closestOf(buyButton, store.anchorSelectors) ?? buyButton.parentElement ?? buyButton;
-      const priceNear = wordsAt(anchor, store.priceSelectors);
+      const buyWords = wordsOf(buyButton);
+      const rentButtons =
+        store.rentWords === null
+          ? []
+          : buttonsMatching(roots, purchaseOnly(store.rentWords), layout.isShown);
+      const rentButton =
+        rentButtons.find((button) => qualityIn(wordsOf(button)) === qualityIn(buyWords)) ??
+        rentButtons[0];
+      const purchaseArea =
+        closestOf(buyButton, store.anchorSelectors) ?? smallestAround(buyButton, rentButton);
+      const priceNear = wordsAt(purchaseArea, store.priceSelectors) ?? "";
+      const anchor = placeFor(purchaseArea, layout.hasRoomAfter);
+      if (anchor === null || saysFree(buyWords) || saysFree(priceNear)) {
+        return null;
+      }
+      const kind = store.kindOf(address);
       return {
         storeId: store.id,
         kind,
         title: wordsAt(document, store.titleSelectors),
+        button: buyButton,
         anchor,
-        buyPrice: moneyIn(wordsOf(buyButton)) ?? (priceNear === null ? null : moneyIn(priceNear)),
-        rentPrice: rentButton === undefined ? null : moneyIn(wordsOf(rentButton)),
-        isDrmFree: kind === "ebook" && saysDrmFree(document.body?.textContent ?? ""),
+        buyPrice: lastMoneyIn(buyWords) ?? moneyIn(priceNear),
+        rentPrice: rentButton === undefined ? null : lastMoneyIn(wordsOf(rentButton)),
+        isDrmFree:
+          kind === "ebook" &&
+          store.drmFreeWords !== null &&
+          store.drmFreeWords.test(document.body.textContent ?? ""),
       };
     },
   };
@@ -213,36 +276,47 @@ export function saysDrmFree(words: string): boolean {
   return DRM_FREE_WORDS.test(words) && !NOT_DRM_FREE_WORDS.test(words);
 }
 
-/** Steam: one line after the game's own purchase box. */
+/** Whether a Steam purchase box asks for money: its price in cents, or else its price in words. */
+function steamBoxIsPaid(box: Element, buyPrice: Money | null): boolean {
+  const cents = box.querySelector("[data-price-final]")?.getAttribute("data-price-final");
+  return cents === null || cents === undefined ? buyPrice !== null : Number(cents) > 0;
+}
+
+/** Steam: one line after the game's own purchase box, whatever language the store is in. */
 const STEAM_RULE: StoreRule = {
-  id: "steam",
   matchesAddress: (address) =>
-    bareHost(address) === "store.steampowered.com" && address.pathname.startsWith("/app/"),
-  read(document, _address, isShown) {
+    bareHost(address) === "store.steampowered.com" &&
+    /^\/(app|sub|bundle)\//.test(address.pathname),
+  read(document, _address, { isShown, hasRoomAfter }) {
+    // A Steam Controller is a thing in a box, and yours.
+    if (/\bhardware\b/i.test(wordsAt(document, [".breadcrumbs"]) ?? "")) {
+      return null;
+    }
     for (const box of document.querySelectorAll(".game_area_purchase_game")) {
-      if (box.closest(".game_area_purchase_game_dropdown_subscription") !== null) {
+      if (box.matches(".game_area_purchase_game_dropdown_subscription")) {
         continue;
       }
-      const [button] = buttonsMatching(
-        [box],
-        (words) => /^(add to cart|buy|purchase|pre-?order)\b/i.test(words),
+      const button = [...box.querySelectorAll(".btn_addtocart a, .btn_addtocart button")].find(
         isShown,
       );
-      const priceWords = wordsAt(box, [
-        ".discount_final_price",
-        ".game_purchase_price",
-        "[data-price-final]",
-      ]);
-      const buyPrice = priceWords === null ? null : moneyIn(priceWords);
-      // A free game is exempt from the law and costs nothing to lose: no line.
-      if (button === undefined || buyPrice === null) {
+      const buyPrice = moneyIn(
+        wordsAt(box, [".discount_final_price", ".game_purchase_price"]) ?? "",
+      );
+      // A free game costs nothing to lose: no line.
+      if (button === undefined || !steamBoxIsPaid(box, buyPrice)) {
         continue;
+      }
+      const anchor = placeFor(box, hasRoomAfter);
+      if (anchor === null) {
+        return null;
       }
       return {
         storeId: "steam",
         kind: "game",
-        title: wordsAt(document, ["#appHubAppName", ".apphub_AppName", "h1"]),
-        anchor: box,
+        // A bundle's name finds nothing on another store.
+        title: wordsAt(document, ["#appHubAppName", ".apphub_AppName"]),
+        button,
+        anchor,
         buyPrice,
         rentPrice: null,
         isDrmFree: false,
@@ -254,12 +328,11 @@ const STEAM_RULE: StoreRule = {
 
 /** Amazon's product pages: Kindle books and Audible audiobooks, never print, music or video. */
 const AMAZON_BOOKS_RULE: StoreRule = {
-  id: "amazon-books",
   matchesAddress: (address) =>
     bareHost(address) === "amazon.com" &&
     /\/(dp|gp\/product|gp\/aw\/d)\//.test(address.pathname) &&
     !address.pathname.startsWith("/gp/video"),
-  read(document, _address, isShown) {
+  read(document, _address, { isShown, hasRoomAfter }) {
     const format = [
       "#productSubtitle",
       "#productBinding",
@@ -290,20 +363,24 @@ const AMAZON_BOOKS_RULE: StoreRule = {
         !NOT_A_PURCHASE.test(words),
       isShown,
     );
-    const oneClick = buyButton ?? document.getElementById("one-click-button");
+    // Other wordings ("Pre-order with 1-Click") keep the button's id.
+    const byId = document.getElementById("one-click-button");
+    const oneClick = buyButton ?? (byId !== null && isShown(byId) ? byId : null);
     if (oneClick === null) {
       return null;
     }
-    const anchor =
-      closestOf(oneClick, ["form", ".a-button-stack", "#buyOneClick"]) ??
-      oneClick.parentElement ??
-      oneClick;
-    const priceWords = wordsAt(document, [
-      "#kindle-price",
-      "#tmmSwatches .selected .slot-price",
-      "#corePriceDisplay_desktop_feature_div .a-offscreen",
-      ".kindle-price .a-color-price",
-    ]);
+    const purchaseArea = closestOf(oneClick, ["form", ".a-button-stack", "#buyOneClick"]);
+    const anchor = placeFor(purchaseArea ?? oneClick, hasRoomAfter);
+    const priceWords =
+      wordsAt(document, [
+        "#kindle-price",
+        "#tmmSwatches .selected .slot-price",
+        "#corePriceDisplay_desktop_feature_div .a-offscreen",
+        ".kindle-price .a-color-price",
+      ]) ?? "";
+    if (anchor === null || saysFree(priceWords)) {
+      return null;
+    }
     const descriptionWords = [
       "#bookDescription_feature_div",
       "#productDescription",
@@ -318,8 +395,9 @@ const AMAZON_BOOKS_RULE: StoreRule = {
       storeId: kind === "ebook" ? "kindle" : "audible",
       kind,
       title: wordsAt(document, ["#productTitle", "#ebooksProductTitle", "#title"]),
+      button: oneClick,
       anchor,
-      buyPrice: moneyIn(wordsOf(oneClick)) ?? (priceWords === null ? null : moneyIn(priceWords)),
+      buyPrice: lastMoneyIn(wordsOf(oneClick)) ?? moneyIn(priceWords),
       rentPrice: null,
       isDrmFree: kind === "ebook" && saysDrmFree(descriptionWords),
     };
@@ -336,13 +414,14 @@ const STORE_RULES: readonly StoreRule[] = [
     pathFits: (path) => path.startsWith("/gp/video/") || /\/detail\//.test(path),
     kindOf: () => "film",
     scopeSelectors: [
+      '[class*="action-box"]',
       '[data-testid="dv-action-box"]',
       '[data-automation-id="action-box"]',
-      '[data-testid="detail-hero"]',
       "main",
     ],
     buyWords: /^buy\b/i,
     rentWords: /^rent\b/i,
+    priceIsOnButton: true,
     anchorSelectors: [
       '[data-testid="dv-action-box"]',
       '[data-automation-id="action-box"]',
@@ -350,78 +429,84 @@ const STORE_RULES: readonly StoreRule[] = [
     ],
     titleSelectors: ['[data-automation-id="title"]', "h1"],
     priceSelectors: [],
-  }),
-  buttonRowRule({
-    id: "apple-tv",
-    hosts: ["tv.apple.com"],
-    pathFits: (path) => /\/(movie|show|episode)\//.test(path),
-    kindOf: () => "film",
-    scopeSelectors: ['[data-testid="product-header"]', ".product-header", "main"],
-    buyWords: /^buy\b/i,
-    rentWords: /^rent\b/i,
-    anchorSelectors: ['[data-testid="button-group"]', ".product-header__buttons", ".button-group"],
-    titleSelectors: ['[data-testid="product-title"]', "h1"],
-    priceSelectors: [],
+    drmFreeWords: null,
   }),
   buttonRowRule({
     id: "google-play",
     hosts: ["play.google.com"],
-    pathFits: (path) => /^\/store\/(movies|books|tv)\/details/.test(path),
-    kindOf: (address) => (address.pathname.startsWith("/store/books") ? "ebook" : "film"),
-    scopeSelectors: ["main", '[role="main"]'],
-    buyWords: /\bbuy\b/i,
+    pathFits: (path) => /^\/store\/(movies|books|audiobooks|tv)\/details/.test(path),
+    kindOf: (address) =>
+      address.pathname.startsWith("/store/books")
+        ? "ebook"
+        : address.pathname.startsWith("/store/audiobooks")
+          ? "audiobook"
+          : "film",
+    scopeSelectors: ["body"],
+    // Films say "$24.99 Buy 4K"; books only "$13.99 $2.99 Ebook".
+    buyWords: /^buy\b|\d\S*\s+(buy|ebook|audiobook)\b/i,
     rentWords: /\brent\b/i,
+    priceIsOnButton: true,
     anchorSelectors: [],
     titleSelectors: ['h1[itemprop="name"]', "h1"],
     priceSelectors: [],
+    drmFreeWords: /\bcontent is DRM[- ]free\b/i,
   }),
   buttonRowRule({
     id: "fandango",
-    hosts: ["athome.fandango.com", "vudu.com"],
-    pathFits: (path) => /\/(details|content)\//.test(path),
+    hosts: ["athome.fandango.com"],
+    pathFits: (path) => /\/details\//.test(path),
     kindOf: () => "film",
-    scopeSelectors: ["main"],
+    scopeSelectors: ["main", "body"],
     buyWords: /^(buy|own)\b/i,
     rentWords: /^rent\b/i,
+    priceIsOnButton: true,
     anchorSelectors: [],
     titleSelectors: ["h1"],
     priceSelectors: [],
+    drmFreeWords: null,
   }),
   buttonRowRule({
     id: "playstation",
     hosts: ["store.playstation.com"],
     pathFits: (path) => /\/(product|concept)\//.test(path),
     kindOf: () => "game",
-    scopeSelectors: ['[data-qa^="mfeCtaMain"]', "main"],
-    buyWords: /^(add to cart|buy|purchase|pre-?order)\b/i,
+    scopeSelectors: ['[data-qa="mfeCtaMain"]', '[data-qa^="mfeCtaMain"]'],
+    buyWords: /^(add to (cart|basket)|buy|purchase|pre-?order)\b/i,
     rentWords: null,
-    anchorSelectors: ['[data-qa="mfeCtaMain#offer0"]', '[data-qa^="mfeCtaMain#offer"]'],
+    priceIsOnButton: false,
+    anchorSelectors: ['[data-qa="mfeCtaMain"]'],
     titleSelectors: ['[data-qa="mfe-game-title#name"]', "h1"],
     priceSelectors: ['[data-qa$="finalPrice"]'],
+    drmFreeWords: null,
   }),
   buttonRowRule({
     id: "xbox",
     hosts: ["xbox.com"],
-    pathFits: (path) => /\/games\/store\//.test(path),
+    // Game Pass is a subscription, sold as one.
+    pathFits: (path) => /\/games\/store\/(?!([\w-]*-)?game-pass)/.test(path),
     kindOf: () => "game",
-    scopeSelectors: ['[class*="ProductActionsPanel"]', '[class*="PurchaseButton"]', "main"],
-    buyWords: /^(buy|pre-?order|add to cart)\b/i,
+    scopeSelectors: ['[class*="ProductActionsPanel"]', '[class*="PurchaseButton"]'],
+    buyWords: /^(buy|pre-?order|add to (cart|basket))\b/i,
     rentWords: null,
+    priceIsOnButton: false,
     anchorSelectors: ['[class*="ProductActionsPanel"]'],
     titleSelectors: ["h1"],
     priceSelectors: ['[class*="Price-module__boldText"]', '[class*="Price"]'],
+    drmFreeWords: null,
   }),
   buttonRowRule({
     id: "audible",
     hosts: ["audible.com"],
     pathFits: (path) => path.startsWith("/pd/"),
     kindOf: () => "audiobook",
-    scopeSelectors: ['[class*="buybox"]', "#adbl-buy-box", "main"],
-    buyWords: /^buy (now )?(for|with)\b|^buy now$|^buy$/i,
+    scopeSelectors: ["#adbl-buy-box", "#adbl-buybox-area", '[class*="buybox"]'],
+    buyWords: /^(buy|pre-?order) (now )?(for|with)\b|^(buy|pre-?order)( now)?$/i,
     rentWords: null,
+    priceIsOnButton: false,
     anchorSelectors: ["form"],
     titleSelectors: ["h1"],
     priceSelectors: [],
+    drmFreeWords: null,
   }),
 ];
 
@@ -432,12 +517,14 @@ const STORE_RULES: readonly StoreRule[] = [
  * @param document - The page.
  * @param address - The page's address.
  * @param isShown - Whether an element is drawn; the content script tests layout.
+ * @param hasRoomAfter - Whether a line after an element gets a readable row of its own.
  * @returns What the page says, or null.
  */
 export function readStorePage(
   document: Document,
   address: string,
   isShown: VisibilityTest = () => true,
+  hasRoomAfter: RoomTest = () => true,
 ): PageReading | null {
   let parsed: URL;
   try {
@@ -447,7 +534,7 @@ export function readStorePage(
   }
   for (const rule of STORE_RULES) {
     if (rule.matchesAddress(parsed)) {
-      const reading = rule.read(document, parsed, isShown);
+      const reading = rule.read(document, parsed, { isShown, hasRoomAfter });
       if (reading !== null) {
         return reading;
       }

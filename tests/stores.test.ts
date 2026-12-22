@@ -79,19 +79,6 @@ describe("the store rules", () => {
     expect(reading?.anchor.getAttribute("data-testid")).toBe("dv-action-box");
   });
 
-  it("reads Apple TV's Buy and Rent buttons", () => {
-    const reading = readStorePage(
-      page("apple-tv-film.html"),
-      "https://tv.apple.com/us/movie/example-heist/umc.cmc.1",
-    );
-    expect(reading).toMatchObject({
-      storeId: "apple-tv",
-      buyPrice: { minorUnits: 1999 },
-      rentPrice: { minorUnits: 599 },
-    });
-    expect(reading?.anchor.className).toBe("button-group");
-  });
-
   it("reads a Google Play ebook, skipping the sample and wishlist, and sees DRM free", () => {
     const reading = readStorePage(
       page("google-play-book.html"),
@@ -122,6 +109,115 @@ describe("the store rules", () => {
     );
     expect(xbox).toMatchObject({ storeId: "xbox", buyPrice: { minorUnits: 5999 } });
     expect(wordsOf(xbox?.anchor.firstElementChild as Element)).toBe("BUY $59.99");
+  });
+
+  it("reads a Google Play film whose price comes first, on sale, and matches the rental", () => {
+    const reading = readStorePage(
+      page("google-play-film.html"),
+      "https://play.google.com/store/movies/details/Example_Heist?id=x.P",
+    );
+    expect(reading).toMatchObject({
+      storeId: "google-play",
+      kind: "film",
+      title: "Example Heist",
+      buyPrice: { minorUnits: 1499 },
+      rentPrice: { minorUnits: 399 },
+    });
+    expect(reading?.anchor.className).toBe("row");
+  });
+
+  it("reads a Google Play ebook button that never says Buy, and ignores DRM talk in reviews", () => {
+    const reading = readStorePage(
+      page("google-play-ebook-sale.html"),
+      "https://play.google.com/store/books/details/Example_Atlas?id=x",
+    );
+    expect(reading).toMatchObject({
+      kind: "ebook",
+      buyPrice: { minorUnits: 299 },
+      isDrmFree: false,
+    });
+    const audiobook = page("google-play-ebook-sale.html");
+    for (const words of audiobook.querySelectorAll("button span")) {
+      words.textContent = "$17.99 Audiobook";
+    }
+    expect(
+      readStorePage(audiobook, "https://play.google.com/store/audiobooks/details/Atlas?id=x"),
+    ).toMatchObject({ kind: "audiobook", buyPrice: { minorUnits: 1799 } });
+  });
+
+  it("reads Fandango's buttons, never its menu's Buy Tickets", () => {
+    const address = "https://athome.fandango.com/content/browse/details/Example-Heist/1";
+    const document = page("fandango-film.html");
+    expect(readStorePage(document, address)).toMatchObject({
+      storeId: "fandango",
+      buyPrice: { minorUnits: 2499 },
+      rentPrice: { minorUnits: 599 },
+    });
+    document.getElementById("hero")?.remove();
+    expect(readStorePage(document, address)).toBeNull();
+  });
+
+  it("never takes a store's menu for its Buy button before the page has loaded", () => {
+    const document = page("playstation-game.html");
+    document.querySelector('[data-qa="mfeCtaMain"]')?.remove();
+    expect(
+      readStorePage(document, "https://store.playstation.com/en-us/concept/10002861"),
+    ).toBeNull();
+  });
+
+  it("goes outward from the buttons to the first place with room, or draws nothing", () => {
+    const address = "https://athome.fandango.com/content/browse/details/Example-Heist/1";
+    const document = page("fandango-film.html");
+    const shown = () => true;
+    const reading = readStorePage(document, address, shown, (place) => place.id === "hero");
+    expect(reading?.anchor.id).toBe("hero");
+    expect(readStorePage(document, address, shown, () => false)).toBeNull();
+  });
+
+  it("compares the rental of the same quality", () => {
+    const document = page("prime-video-film.html");
+    const box = document.querySelector('[data-testid="dv-action-box"]') as Element;
+    box.innerHTML =
+      "<button>Rent UHD$5.99</button><button>Rent HD$3.99</button><button>Buy HD(Extras included)$14.99</button>";
+    expect(
+      readStorePage(document, "https://www.primevideo.com/region/na/detail/B0EXAMPLE/"),
+    ).toMatchObject({ buyPrice: { minorUnits: 1499 }, rentPrice: { minorUnits: 399 } });
+  });
+
+  it("reads Steam in any language and currency, and on bundle pages", () => {
+    const reading = readStorePage(
+      page("steam-game-german.html"),
+      "https://store.steampowered.com/app/123/Example_Dungeon/?l=german",
+    );
+    expect(reading).toMatchObject({
+      title: "Example Dungeon",
+      buyPrice: { currencySymbol: "€", minorUnits: 2499 },
+    });
+    expect(
+      readStorePage(page("steam-game.html"), "https://store.steampowered.com/bundle/1/Example/"),
+    ).not.toBeNull();
+  });
+
+  it("leaves things you hold alone: Steam's hardware, and Game Pass, sold as a subscription", () => {
+    expect(
+      readStorePage(page("steam-hardware.html"), "https://store.steampowered.com/app/1/Pad/"),
+    ).toBeNull();
+    expect(
+      readStorePage(
+        page("xbox-game.html"),
+        "https://www.xbox.com/en-us/games/store/xbox-game-pass-ultimate/cfq7ttc0khs0",
+      ),
+    ).toBeNull();
+  });
+
+  it("leaves a free Kindle book alone, but not one that is free only with a subscription", () => {
+    const address = "https://www.amazon.com/dp/B0EXAMPLE1";
+    const document = page("kindle-book.html");
+    const price = document.getElementById("kindle-price") as Element;
+    price.textContent = "$0.00";
+    expect(readStorePage(document, address)).toBeNull();
+    price.textContent = "$0.00 or $4.99 to buy";
+    expect(readStorePage(document, address)).not.toBeNull();
   });
 
   it("reads Audible's Buy button and ignores the trial", () => {

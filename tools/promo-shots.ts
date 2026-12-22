@@ -2,8 +2,8 @@
  * The pictures Not Yours's store images and promo videos are made of, taken from the real, built
  * extension in Chromium on the made-up store pages in `tests/pages/` (made-up titles, no store's
  * real look or listing), served at the stores' addresses: a game page with the line, its purchase
- * box without and with the line, a film page with the rental count, the line alone, the popup and
- * the welcome page.
+ * box without and with the line (wide, and phone-wide), a film page with the rental count, the line
+ * alone, and the popup.
  */
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -27,21 +27,25 @@ export interface Shots {
   readonly gamePage: Buffer;
   readonly boxBefore: Buffer;
   readonly boxAfter: Buffer;
+  /** The same box in a phone-wide window, for the upright video. */
+  readonly narrowBoxBefore: Buffer;
+  readonly narrowBoxAfter: Buffer;
   readonly filmPage: Buffer;
   readonly line: Buffer;
+  /** The popup over the game page, down to the page's own switch. */
   readonly popup: Buffer;
-  readonly welcome: Buffer;
 }
 
 /** The game's purchase box and the room under it for the line, as a clip. */
 async function boxClip(
   page: Page,
+  roomForLine: number,
 ): Promise<{ x: number; y: number; width: number; height: number }> {
   const box = await page.locator(".game_area_purchase_game").first().boundingBox();
   if (box === null) {
     throw new Error("the made-up game page has no purchase box");
   }
-  return { x: box.x - 16, y: box.y - 16, width: box.width + 32, height: box.height + 112 };
+  return { x: box.x - 16, y: box.y - 16, width: box.width + 32, height: box.height + roomForLine };
 }
 
 /** Take the pictures from the built extension in `dist/`. */
@@ -81,29 +85,63 @@ export async function takeShots(): Promise<Shots> {
     await game.setViewportSize({ width: 620, height: 600 });
     await game.goto(GAME_ADDRESS);
     await game.waitForTimeout(800);
-    const clip = await boxClip(game);
+    const clip = await boxClip(game, 112);
     const boxBefore = await game.screenshot({ clip });
+    const narrow = await context.newPage();
+    await narrow.setViewportSize({ width: 430, height: 600 });
+    await narrow.goto(GAME_ADDRESS);
+    await narrow.waitForTimeout(800);
+    const narrowClip = await boxClip(narrow, 134);
+    const narrowBoxBefore = await narrow.screenshot({ clip: narrowClip });
     await switchOn(true);
+    await narrow.locator("not-yours-label .label").waitFor();
+    const narrowBoxAfter = await narrow.screenshot({ clip: narrowClip });
+    await narrow.close();
     await game.locator("not-yours-label .label").waitFor();
     const boxAfter = await game.screenshot({ clip });
     const gamePage = await game.screenshot();
     const line = await game.locator("not-yours-label").screenshot();
 
     const film = await context.newPage();
+    await film.setViewportSize({ width: 560, height: 560 });
     await film.goto(FILM_ADDRESS);
     await film.locator("not-yours-label .label").waitFor();
     const filmPage = await film.screenshot();
 
     const popupPage = await context.newPage();
     await popupPage.setViewportSize({ width: 320, height: 200 });
+    // The toolbar's popup finds the store tab active; a popup opened as a tab is told which it is.
+    await popupPage.addInitScript((storeAddress) => {
+      const query = chrome.tabs.query.bind(chrome.tabs);
+      chrome.tabs.query = (async () => {
+        for (const tab of await query({})) {
+          const answer: unknown = await chrome.tabs
+            .sendMessage(tab.id as number, "not-yours-page-status")
+            .catch(() => undefined);
+          if ((answer as { storeId?: string } | undefined)?.storeId === storeAddress) {
+            return [tab];
+          }
+        }
+        return [];
+      }) as typeof chrome.tabs.query;
+    }, "steam");
     await popupPage.goto(`chrome-extension://${extensionId}/popup.html`);
-    await popupPage.waitForTimeout(300);
-    const popup = await popupPage.locator("body").screenshot();
-    const welcomePage = await context.newPage();
-    await welcomePage.setViewportSize({ width: 1000, height: 620 });
-    await welcomePage.goto(`chrome-extension://${extensionId}/welcome.html`);
-    const welcome = await welcomePage.screenshot();
-    return { gamePage, boxBefore, boxAfter, filmPage, line, popup, welcome };
+    await popupPage.locator("#store-here").waitFor();
+    const lastRow = await popupPage.locator("#store-here").boundingBox();
+    const popup = await popupPage.screenshot({
+      clip: { x: 0, y: 0, width: 320, height: (lastRow?.y ?? 200) + (lastRow?.height ?? 0) + 14 },
+      fullPage: true,
+    });
+    return {
+      gamePage,
+      boxBefore,
+      boxAfter,
+      narrowBoxBefore,
+      narrowBoxAfter,
+      filmPage,
+      line,
+      popup,
+    };
   } finally {
     await context.close();
   }
