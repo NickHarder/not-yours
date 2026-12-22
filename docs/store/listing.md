@@ -80,6 +80,6 @@ Made from the built extension on made-up store pages, in the family's frames, by
 | `store/images/screenshot-5-privacy.png` | "Nothing leaves your browser." The permission it asks for and what it keeps. |
 | `store/images/promo-tile-440x280.png` | Small promo tile: icon and name, full bleed in slate. |
 | `store/images/marquee-tile-1400x560.png` | Marquee tile, in slate: icon, name, "An extension by Nick Harder" and the purchase box with the line. |
-| `store/promo-trailer.mp4` | 30 seconds, 1920x1080, with music in D major, for the listing's YouTube video: "You bought it.", a library emptying ("Then the store took it back."), the family's blade cutting the bare purchase box as the labelled one flies in ("Know what Buy means."), the same line on an ebook, the rental count, the stores, and the end card. |
-| `store/promo-video.mp4` | 15 seconds, 1280x720, with music, for X and LinkedIn: the library, the cut, the end card. |
+| `store/promo-trailer.mp4` | 30 seconds, 1920x1080, with music in D major, for the listing's YouTube video. One film's story: "You buy a film online." ("Mine."), "Later, the store can take it back." (the poster greys out, "Removed"), "Not Yours tells you before you pay." (the family's blade cuts "Mine." and the real line lands under the Buy button), "So you know what you're paying for." (the line, large), and the end card. |
+| `store/promo-video.mp4` | 15 seconds, 1280x720, with music, for X and LinkedIn: "Bought films can be taken back.", "Not Yours tells you first.", "Before you pay.", the end card. |
 | `store/promo-short.mp4` | The same 15 seconds upright, 1080x1920, for Shorts, Reels and TikTok. |
