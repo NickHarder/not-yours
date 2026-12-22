@@ -261,13 +261,12 @@ function boxHeightOn(layout: Layout): number {
   return (cssHeightOf(before) * layout.box.width) / cssWidthOf(before);
 }
 
-/** The pictures beside the captions in the wide-only scenes. */
-const SIDE_PICTURE_WIDTH = 640;
-const SIDE_PICTURE_LEFT = 1280 - 60 - SIDE_PICTURE_WIDTH;
+/** The film page's width in the control scene: wide enough to read the rental count on a phone. */
+const FILM_PICTURE_WIDTH = 980;
 
 /** The part of the film page the control scene shows: the title, the buttons and the line. */
 const FILM_CROP = { x: 20, y: 205, width: 520, height: 245 } as const;
-const FILM_SCALE = SIDE_PICTURE_WIDTH / FILM_CROP.width;
+const FILM_SCALE = FILM_PICTURE_WIDTH / FILM_CROP.width;
 
 /** The stage for a layout: every scene, the corner icon. */
 function stageHtmlOf(layout: Layout, upright: boolean): string {
@@ -310,11 +309,9 @@ function stageHtmlOf(layout: Layout, upright: boolean): string {
     upright
       ? ""
       : `<div class="scene" id="control">
-    <div class="at" style="left:80px;top:170px;width:${SIDE_PICTURE_LEFT - 120}px">
-      <div class="caption pop" id="control-caption" style="padding:0">See what renting costs instead.</div>
-      <div class="sub pop" id="control-sub" style="padding:0;margin-top:28px">On films, it counts the rentals a purchase costs.</div>
-    </div>
-    <div class="at window pop" id="control-film" style="left:${SIDE_PICTURE_LEFT}px;top:200px;width:${SIDE_PICTURE_WIDTH}px;height:${FILM_CROP.height * FILM_SCALE}px"><img id="control-film-page" src="${dataAddressOf(shots.filmPage, "image/png")}" alt="" style="position:absolute;left:${-FILM_CROP.x * FILM_SCALE}px;top:${-FILM_CROP.y * FILM_SCALE}px;width:${cssWidthOf(shots.filmPage) * FILM_SCALE}px"></div>
+    ${caption("control-caption", "See what renting costs instead.")}
+    <div class="at centered sub pop" id="control-sub" style="top:${layout.subTop}px">On films, it counts the rentals a purchase costs.</div>
+    <div class="at window pop" id="control-film" style="left:${(layout.width - FILM_PICTURE_WIDTH) / 2}px;top:156px;width:${FILM_PICTURE_WIDTH}px;height:${FILM_CROP.height * FILM_SCALE}px"><img id="control-film-page" src="${dataAddressOf(shots.filmPage, "image/png")}" alt="" style="position:absolute;left:${-FILM_CROP.x * FILM_SCALE}px;top:${-FILM_CROP.y * FILM_SCALE}px;width:${cssWidthOf(shots.filmPage) * FILM_SCALE}px"></div>
   </div>
 
   <div class="scene" id="sites">
