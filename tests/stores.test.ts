@@ -237,6 +237,100 @@ describe("the store rules", () => {
     expect(readStorePage(document, "https://www.amazon.com/dp/0000000001")).toBeNull();
   });
 
+  it("reads Google Play's buttons in other languages", () => {
+    // Each pair as the live store wrote it in December 2026.
+    const films: Array<[string, string]> = [
+      ["Für 7,99 $ kaufen", "Für 4,99 $ ausleihen"],
+      ["Acheter pour 7,99 $US", "Louer pour 4,99 $US"],
+      ["Comprar por $7.99", "Alquilar por $4.99"],
+      ["Comprar (US$ 7,99)", "Alugar (US$ 4,99)"],
+      ["Acquista a 7,99 USD", "Noleggia a 4,99 USD"],
+      ["Kopen voor US$ 7,99", "Huren voor US$ 4,99"],
+      ["Kup za 7,99 USD", "Wypożycz za 4,99 USD"],
+      ["Köp för 7,99 US$", "Hyr för 4,99 US$"],
+      ["Satın Al ($7,99)", "Kirala ($4,99)"],
+      ["購入 $7.99", "レンタル $4.99"],
+      ["購買：US$7.99", "租借：US$4.99"],
+      ["구매 US$7.99", "대여 US$4.99"],
+    ];
+    for (const [buy, rent] of films) {
+      const document = page("google-play-film.html");
+      const [buyButton, rentButton] = document.querySelectorAll("button");
+      (buyButton as Element).textContent = buy;
+      (rentButton as Element).textContent = rent;
+      const reading = readStorePage(document, "https://play.google.com/store/movies/details?id=x");
+      expect(reading, buy).toMatchObject({
+        buyPrice: { minorUnits: 799 },
+        rentPrice: { minorUnits: 499 },
+      });
+    }
+    const books = [
+      "13,99 $ E-Book für 2,99 $",
+      "$13.99 eBook $2.99",
+      "US$ 13,99 E-boek US$ 2,99",
+      "$13.99 電子書籍 $2.99",
+      "14,95 $ Hörbuch für 2,99 $",
+      "14,95 $US Livre audio : 2,99 $US",
+      "US$14.95 오디오북 US$2.99",
+    ];
+    for (const words of books) {
+      const document = page("google-play-ebook-sale.html");
+      (document.querySelector("#buttons button") as Element).textContent = words;
+      const reading = readStorePage(document, "https://play.google.com/store/books/details?id=x");
+      expect(reading?.buyPrice?.minorUnits, words).toBe(299);
+    }
+  });
+
+  it("reads PlayStation in any language, by the chosen offer's price", () => {
+    const address = "https://store.playstation.com/de-de/concept/1";
+    const withOffers = (button: string, chosen: number): Document => {
+      const document = page("playstation-game.html");
+      const cta = document.querySelector('[data-qa="mfeCtaMain#cta"]') as Element;
+      document.querySelector('[data-qa="mfeCtaMain#offer0"]')?.remove();
+      ["Enthalten", "€19,99"].forEach((price, offer) => {
+        const label = document.createElement("label");
+        label.innerHTML = `<input type="radio" name="offer"><span data-qa="mfeCtaMain#offer${offer}#finalPrice">${price}</span>`;
+        (label.querySelector("input") as HTMLInputElement).checked = offer === chosen;
+        cta.before(label);
+      });
+      const action = document.querySelector('[data-qa="mfeCtaMain#cta#action"]') as Element;
+      action.textContent = button;
+      return document;
+    };
+    expect(readStorePage(withOffers("Abonnieren", 0), address)).toBeNull();
+    expect(readStorePage(withOffers("In den Einkaufswagen", 1), address)).toMatchObject({
+      storeId: "playstation",
+      buyPrice: { currencySymbol: "€", minorUnits: 1999 },
+    });
+  });
+
+  it("reads Xbox's button in other languages, with the price straight after the word", () => {
+    const address = "https://www.xbox.com/de-DE/games/store/example-racer/9NEXAMPLE";
+    for (const words of ["BUY$38.99+$59.99", "KAUFEN59,99 €38,99 €+", "購入¥9,240¥6,006+"]) {
+      const document = page("xbox-game.html");
+      const [buy, gift] = document.querySelectorAll("button");
+      (buy as Element).textContent = words;
+      (gift as Element).textContent = "EDITION AUSWÄHLEN";
+      expect(readStorePage(document, address)?.storeId, words).toBe("xbox");
+    }
+  });
+
+  it("reads Amazon in Spanish", () => {
+    const document = page("kindle-book-2026.html");
+    const byline = document.getElementById("bylineInfo") as Element;
+    byline.textContent = "de A. Writer (Autor) Formato: Edición Kindle";
+    const film = page("prime-video-film.html");
+    const [rent, buy] = film.querySelectorAll("button");
+    (rent as Element).textContent = "Alquilar UHD$4.99";
+    (buy as Element).textContent = "Comprar UHD$14.99 $7.99Oferta por tiempo limitado";
+    expect(readStorePage(document, "https://www.amazon.com/-/es/dp/B0EXAMPLE1")?.storeId).toBe(
+      "kindle",
+    );
+    expect(
+      readStorePage(film, "https://www.amazon.com/-/es/gp/video/detail/B0FILM/"),
+    ).toMatchObject({ buyPrice: { minorUnits: 799 }, rentPrice: { minorUnits: 499 } });
+  });
+
   it("leaves a free Kindle book alone, but not one that is free only with a subscription", () => {
     const address = "https://www.amazon.com/dp/B0EXAMPLE1";
     const document = page("kindle-book.html");
