@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 
 import { labelView, searchTitle } from "../src/label-view.ts";
+import { LINE_LANGUAGES, type LineLanguage, lineLanguageFor } from "../src/line-words.ts";
 import { DEFAULT_SETTINGS } from "../src/settings.ts";
 import type { PageReading } from "../src/stores.ts";
 
@@ -67,13 +68,13 @@ describe("the line", () => {
     expect(labelView(reading({}), settings).copyLink).toBeNull();
   });
 
-  it("links books to ebooks.com and audiobooks to Libro.fm, by a clean title", () => {
+  it("links books to Bookshop.org and audiobooks to Libro.fm, by a clean title", () => {
     const book = labelView(
       reading({ storeId: "kindle", kind: "ebook", title: "The Example Voyage: A Novel" }),
       DEFAULT_SETTINGS,
     );
     expect(book.copyLink?.address).toBe(
-      "https://www.ebooks.com/en-us/searchapp/searchresults.net?term=The%20Example%20Voyage",
+      "https://bookshop.org/search?keywords=The%20Example%20Voyage&format=ebook",
     );
     const audiobook = labelView(
       reading({ storeId: "audible", kind: "audiobook", title: "The Example Voyage" }),
@@ -102,6 +103,17 @@ describe("the line", () => {
     expect(view.copyLink).toBeNull();
   });
 
+  it("still draws, quickly, from a title that is broken or endless", () => {
+    const broken = labelView(reading({ title: "Example \ud83d Dungeon" }), DEFAULT_SETTINGS);
+    expect(broken.copyLink?.address).toBe("https://www.gog.com/en/games?query=Example%20Dungeon");
+    const startedAt = performance.now();
+    for (const piece of ["(", "(book ", " ", "PS4 & ", "\u{1f600}"]) {
+      const view = labelView(reading({ title: `x${piece.repeat(200_000)}` }), DEFAULT_SETTINGS);
+      expect(view.copyLink?.address.length).toBeLessThan(2000);
+    }
+    expect(performance.now() - startedAt).toBeLessThan(200);
+  });
+
   it("never shouts", () => {
     const view = labelView(reading({}), DEFAULT_SETTINGS);
     expect(JSON.stringify(view)).not.toMatch(/!/);
@@ -113,5 +125,54 @@ describe("the line", () => {
     expect(searchTitle("Example Atlas: Maps of Nowhere")).toBe("Example Atlas");
     expect(searchTitle("Example Racer (Xbox One & Xbox Series X|S)")).toBe("Example Racer");
     expect(searchTitle("Example Racer")).toBe("Example Racer");
+    expect(searchTitle("Example Tide (The Example Saga Book 2)")).toBe("Example Tide");
+    expect(searchTitle("EXAMPLE RACER PS4 & PS5")).toBe("EXAMPLE RACER");
+    expect(searchTitle("Example (Almost) Everything")).toBe("Example (Almost) Everything");
+    expect(searchTitle("(2049)")).toBe("(2049)");
+  });
+});
+
+describe("the line in the page's language", () => {
+  it("follows the language the page declares, and falls back to English", () => {
+    expect(lineLanguageFor("de-DE")).toBe("de");
+    expect(lineLanguageFor("es-us")).toBe("es");
+    expect(lineLanguageFor("pt_BR")).toBe("pt");
+    expect(lineLanguageFor("JA")).toBe("ja");
+    for (const other of ["", "ar", "xx", "constructor", "__proto__", "english"]) {
+      expect(lineLanguageFor(other)).toBe("en");
+    }
+  });
+
+  it("says every part in every language, with the owner, the count and the shop", () => {
+    const seen = new Set<string>();
+    for (const language of LINE_LANGUAGES) {
+      for (const kind of ["game", "film", "ebook", "audiobook"] as const) {
+        const view = labelView(
+          reading({ kind, rentPrice: { currencySymbol: "$", minorUnits: 500 } }),
+          DEFAULT_SETTINGS,
+          language,
+        );
+        expect(view.language).toBe(language);
+        expect(view.body).toContain("Steam");
+        expect(view.rentals).toContain("5");
+        expect(view.why).toContain("Steam");
+        expect(view.why).toMatch(kind === "audiobook" ? /./ : /202[456]/);
+        expect(JSON.stringify(view)).not.toMatch(/[!！]|undefined/);
+        seen.add(view.why);
+      }
+      const game = labelView(reading({ storeId: "xbox" }), DEFAULT_SETTINGS, language);
+      expect(game.copyLink?.words).toMatch(/PC.*GOG|GOG.*PC/);
+      const free = labelView(reading({ isDrmFree: true }), DEFAULT_SETTINGS, language);
+      expect(free.lead).toContain("DRM");
+      expect(free.body).toContain("Steam");
+    }
+    expect(seen.size).toBe(LINE_LANGUAGES.length * 4);
+  });
+
+  it("opens GOG in the page's language only where GOG has that shop", () => {
+    const addressIn = (language: LineLanguage) =>
+      labelView(reading({}), DEFAULT_SETTINGS, language).copyLink?.address;
+    expect(addressIn("de")).toBe("https://www.gog.com/de/games?query=Example%20Dungeon");
+    expect(addressIn("ja")).toBe("https://www.gog.com/en/games?query=Example%20Dungeon");
   });
 });

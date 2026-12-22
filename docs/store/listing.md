@@ -14,11 +14,11 @@ On most digital stores, Buy gets you a license, not a copy. Not Yours says so un
 
 - One plain line under the Buy button: "License, not a copy. The store can take this from your library."
 - "Why?" opens two sentences: what the license means, and a real case of a store taking things back.
-- Links to a search for a DRM-free copy you can keep: GOG for computer games, ebooks.com for books, Libro.fm for audiobooks.
+- Links to a search for a DRM-free copy you can keep: GOG for computer games, Bookshop.org for books, Libro.fm for audiobooks.
 - On films, how many rentals the purchase costs.
 - Quiet on free games, print books and music files, and softer on ebooks sold without DRM.
 - Works on Kindle, Audible, Prime Video, Google Play, Fandango at Home, Steam, PlayStation Store and Xbox. Turn off any store from the toolbar.
-- Reads Steam and PlayStation Store in any language, Google Play, Prime Video and Xbox in many, and the rest in English. The line itself is in English. Amazon and Audible are the .com stores only, in English or, on Amazon, Spanish.
+- Reads Steam and PlayStation Store in any language, Google Play, Prime Video and Xbox in many, and the rest in English. The line speaks English, German, Spanish, French, Italian, Japanese and Portuguese, following the page. Amazon and Audible are the .com stores only, in English or, on Amazon, Spanish.
 
 Not Yours never blocks or delays a purchase. It keeps only its switches, has no server and makes no network requests. Nothing leaves your browser.
 
@@ -80,6 +80,6 @@ Made from the built extension on made-up store pages, in the family's frames, by
 | `store/images/screenshot-5-privacy.png` | "Nothing leaves your browser." The permission it asks for and what it keeps. |
 | `store/images/promo-tile-440x280.png` | Small promo tile: icon and name, full bleed in slate. |
 | `store/images/marquee-tile-1400x560.png` | Marquee tile, in slate: icon, name, "An extension by Nick Harder" and the purchase box with the line. |
-| `store/promo-trailer.mp4` | 30 seconds, 1920x1080, with music in D major, for the listing's YouTube video: "You bought it.", a library emptying ("Then the store took it back."), the family's blade cutting the bare purchase box as the labelled one flies in ("Know what Buy means."), the rental count, the stores, and the end card. |
+| `store/promo-trailer.mp4` | 30 seconds, 1920x1080, with music in D major, for the listing's YouTube video: "You bought it.", a library emptying ("Then the store took it back."), the family's blade cutting the bare purchase box as the labelled one flies in ("Know what Buy means."), the same line on an ebook, the rental count, the stores, and the end card. |
 | `store/promo-video.mp4` | 15 seconds, 1280x720, with music, for X and LinkedIn: the library, the cut, the end card. |
 | `store/promo-short.mp4` | The same 15 seconds upright, 1080x1920, for Shorts, Reels and TikTok. |

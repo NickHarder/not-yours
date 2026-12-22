@@ -25,6 +25,7 @@ const BUILT_EXTENSION_FOLDER = join(import.meta.dirname, "..", "dist");
 /** Each store address the test opens, and the made-up page served there. */
 const SERVED_PAGES: Readonly<Record<string, string>> = {
   "https://store.steampowered.com/app/123/Example_Dungeon/": "steam-game.html",
+  "https://store.steampowered.com/app/124/Example_Dungeon/": "steam-game-german.html",
   "https://store.steampowered.com/app/9/Example_Arena/": "steam-free.html",
   "https://www.amazon.com/Example-Voyage/dp/B0EXAMPLE1": "kindle-book.html",
   "https://www.amazon.com/Example-Voyage/dp/B0EXAMPLE2": "kindle-book-2026.html",
@@ -120,6 +121,29 @@ describe.concurrent("The line on store pages", () => {
     expect(await page.locator("not-yours-label a").getAttribute("href")).toBe(
       "https://www.gog.com/en/games?query=Example%20Dungeon",
     );
+    await page.close();
+  });
+
+  it("speaks the page's language, and reads left to right in English on an Arabic page", async () => {
+    const german = await openWithLine("https://store.steampowered.com/app/124/Example_Dungeon/");
+    expect(await lineWords(german)).toContain("Eine Lizenz, keine eigene Kopie. Steam kann");
+    expect(await german.locator("not-yours-label .label").getAttribute("lang")).toBe("de");
+    expect(await german.locator("not-yours-label a").getAttribute("href")).toContain("gog.com/de/");
+    expect(await axeViolations(german, "not-yours-label")).toEqual([]);
+    await german.close();
+
+    const page = await openWithLine("https://store.steampowered.com/app/123/Example_Dungeon/");
+    await page.evaluate(() => {
+      document.documentElement.lang = "ar";
+      document.documentElement.dir = "rtl";
+      document.querySelector("not-yours-label")?.remove();
+      document.body.append(document.createElement("div"));
+    });
+    const label = page.locator("not-yours-label .label");
+    await label.waitFor({ timeout: 10_000 });
+    expect(await lineWords(page)).toContain("License, not a copy.");
+    expect(await label.getAttribute("lang")).toBe("en");
+    expect(await label.evaluate((line) => getComputedStyle(line).direction)).toBe("ltr");
     await page.close();
   });
 

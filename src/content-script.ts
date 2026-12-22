@@ -8,6 +8,7 @@
  * It keeps nothing, reads nothing it doesn't draw from, and sends nothing anywhere.
  */
 import { type LabelView, labelView } from "./label-view.ts";
+import { lineLanguageFor } from "./line-words.ts";
 import { PAGE_STATUS_QUESTION, type PageStatus } from "./page-status.ts";
 import { labelsStore, SETTINGS_KEY, type Settings, settingsFrom } from "./settings.ts";
 import type { StoreId } from "./store-ids.ts";
@@ -85,12 +86,15 @@ function buildLabel(view: LabelView): HTMLElement {
   const label = element("div", `label ${view.tone}`);
   label.setAttribute("role", "note");
   label.setAttribute("aria-label", "Not Yours");
+  // The page's own language may be one the line doesn't speak, or one read right to left.
+  label.lang = view.language;
+  label.dir = "ltr";
 
   const line = element("p", "line");
   const whyText = element("p", "why-text", view.why);
   whyText.id = "why";
   whyText.hidden = true;
-  const whyButton = element("button", "why", "Why?");
+  const whyButton = element("button", "why", view.whyWord);
   whyButton.type = "button";
   whyButton.setAttribute("aria-expanded", "false");
   whyButton.setAttribute("aria-controls", "why");
@@ -196,7 +200,10 @@ function drawForThisPage(): void {
   storeHere = reading?.storeId ?? null;
   const wanted =
     reading !== null && labelsStore(settings, reading.storeId)
-      ? { ...reading, view: labelView(reading, settings) }
+      ? {
+          ...reading,
+          view: labelView(reading, settings, lineLanguageFor(document.documentElement.lang)),
+        }
       : null;
   const fingerprint = wanted === null ? "" : fingerprintOf(wanted.view);
   const isRight =
