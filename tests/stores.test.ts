@@ -79,19 +79,6 @@ describe("the store rules", () => {
     expect(reading?.anchor.getAttribute("data-testid")).toBe("dv-action-box");
   });
 
-  it("reads Apple TV's Buy and Rent buttons", () => {
-    const reading = readStorePage(
-      page("apple-tv-film.html"),
-      "https://tv.apple.com/us/movie/example-heist/umc.cmc.1",
-    );
-    expect(reading).toMatchObject({
-      storeId: "apple-tv",
-      buyPrice: { minorUnits: 1999 },
-      rentPrice: { minorUnits: 599 },
-    });
-    expect(reading?.anchor.className).toBe("button-group");
-  });
-
   it("reads a Google Play ebook, skipping the sample and wishlist, and sees DRM free", () => {
     const reading = readStorePage(
       page("google-play-book.html"),

@@ -29,6 +29,21 @@ const SERVED_PAGES: Readonly<Record<string, string>> = {
   "https://www.amazon.com/Example-Voyage/dp/B0EXAMPLE1": "kindle-book.html",
   "https://www.amazon.com/Example-Voyage/dp/0000000001": "amazon-paperback.html",
   "https://www.amazon.com/gp/video/detail/B0FILM/": "prime-video-film.html",
+  "https://store.playstation.com/en-us/concept/1": "playstation-game.html",
+  "https://play.google.com/store/movies/details/Example_Heist?id=x.P": "google-play-film.html",
+  "https://play.google.com/store/books/details/Example_Atlas?id=x": "google-play-ebook-sale.html",
+  "https://athome.fandango.com/content/browse/details/Example-Heist/1": "fandango-film.html",
+  "https://www.audible.com/pd/The-Example-Voyage/B0AUDIO": "audible-book.html",
+};
+
+/** The stores whose buttons sit in narrow or side-by-side boxes, by address and Buy button. */
+const TIGHT_PAGES: Readonly<Record<string, string>> = {
+  "https://store.steampowered.com/app/123/Example_Dungeon/": ".btn_addtocart a",
+  "https://store.playstation.com/en-us/concept/1": '[data-qa="mfeCtaMain#cta#action"]',
+  "https://play.google.com/store/movies/details/Example_Heist?id=x.P": 'button[aria-label*="Buy"]',
+  "https://play.google.com/store/books/details/Example_Atlas?id=x": "#buttons button",
+  "https://athome.fandango.com/content/browse/details/Example-Heist/1": "#own-action-button-UHD",
+  "https://www.audible.com/pd/The-Example-Voyage/B0AUDIO": "#adbl-buy-now-login-button",
 };
 
 let context: BrowserContext;
@@ -44,6 +59,8 @@ beforeAll(async () => {
       `--load-extension=${BUILT_EXTENSION_FOLDER}`,
     ],
   });
+  // Nothing in this test reaches a real store, not even for its icon.
+  await context.route(/^https?:/, (route) => route.abort());
   for (const [address, fileName] of Object.entries(SERVED_PAGES)) {
     const body = readFileSync(join(import.meta.dirname, "pages", fileName), "utf8");
     await context.route(address, (route) => route.fulfill({ contentType: "text/html", body }));
@@ -130,6 +147,55 @@ describe("Not Yours, end to end", () => {
     await paperback.close();
   });
 
+  for (const [address, button] of Object.entries(TIGHT_PAGES)) {
+    it(`gives the line a row of its own under the button on ${new URL(address).host}${new URL(address).pathname.slice(0, 13)}`, async () => {
+      const page = await openWithLine(address);
+      const line = await page.locator("not-yours-label").boundingBox();
+      const buy = await page.locator(button).first().boundingBox();
+      if (line === null || buy === null) {
+        throw new Error("the line or the button isn't drawn");
+      }
+      expect(line.width).toBeGreaterThanOrEqual(220);
+      expect(line.y).toBeGreaterThanOrEqual(buy.y + buy.height + 8);
+      expect(line.y - (buy.y + buy.height)).toBeLessThan(80);
+      await page.close();
+    });
+  }
+
+  it("draws on a page that never stops changing", async () => {
+    const page = await context.newPage();
+    await page.goto("https://store.steampowered.com/app/123/Example_Dungeon/");
+    await page.evaluate(() => {
+      const clock = document.body.appendChild(document.createElement("div"));
+      setInterval(() => clock.replaceChildren(String(performance.now())), 50);
+    });
+    await page.locator("not-yours-label .label").waitFor({ timeout: 6000 });
+    await page.close();
+  });
+
+  it("gives up when the store keeps taking the line away", async () => {
+    const page = await openWithLine("https://store.steampowered.com/app/123/Example_Dungeon/");
+    const draws = await page.evaluate(async () => {
+      let count = 0;
+      const box = document.querySelector(".game_area_purchase_game_wrapper") as Element;
+      new MutationObserver(() => {
+        const line = box.querySelector("not-yours-label");
+        if (line !== null) {
+          count += 1;
+          line.remove();
+          box.append(document.createElement("i"));
+        }
+      }).observe(box, { childList: true });
+      box.append(document.createElement("i"));
+      box.querySelector("not-yours-label")?.remove();
+      await new Promise((resolve) => setTimeout(resolve, 6000));
+      return count;
+    });
+    expect(draws).toBeLessThanOrEqual(10);
+    expect(await page.locator("not-yours-label").count()).toBe(0);
+    await page.close();
+  });
+
   it("counts rentals on Prime Video", async () => {
     const page = await openWithLine("https://www.amazon.com/gp/video/detail/B0FILM/");
     expect(await lineWords(page)).toContain("Buying costs about 4 rentals.");
@@ -144,11 +210,51 @@ describe("Not Yours, end to end", () => {
     await page.close();
   });
 
+  it("shows the store in front, and its switch, in the popup", async () => {
+    const store = await openWithLine("https://store.steampowered.com/app/123/Example_Dungeon/");
+    const popup = await context.newPage();
+    await popup.addInitScript(() => {
+      // The toolbar's popup leaves the store tab active; a popup opened as a tab has to be told.
+      const query = chrome.tabs.query.bind(chrome.tabs);
+      chrome.tabs.query = (async () => {
+        const tabs = await query({});
+        for (const tab of tabs) {
+          const answer = await chrome.tabs
+            .sendMessage(tab.id as number, "not-yours-page-status")
+            .catch(() => undefined);
+          if (answer !== undefined) {
+            return [tab];
+          }
+        }
+        return [];
+      }) as typeof chrome.tabs.query;
+    });
+    await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+    await expect
+      .poll(() => popup.locator("#page-status").innerText())
+      .toBe("The line is under the Buy button.");
+    const here = popup.getByRole("switch", { name: "Label Steam" });
+    await here.focus();
+    await popup.keyboard.press("Space");
+    await expect.poll(() => store.locator("not-yours-label").count()).toBe(0);
+    expect(await popup.locator("#page-status").innerText()).toBe("The Buy button has no line.");
+    await popup.keyboard.press("Space");
+    await expect.poll(() => store.locator("not-yours-label").count()).toBe(1);
+    expect(await axeViolations(popup)).toEqual([]);
+    await popup.close();
+    await store.close();
+  });
+
   it("takes a store's line away the moment it's switched off in the popup", async () => {
     const store = await openWithLine("https://store.steampowered.com/app/123/Example_Dungeon/");
     const popup = await context.newPage();
     await popup.goto(`chrome-extension://${extensionId}/popup.html`);
-    const steamSwitch = popup.getByRole("switch", { name: "Steam" });
+    // Opened as a tab, the popup finds itself in front, not the store.
+    expect(await popup.locator("#page-status").innerText()).toBe(
+      "Open an item on one of its stores.",
+    );
+    await popup.getByText("All stores").click();
+    const steamSwitch = popup.getByRole("switch", { name: "Steam", exact: true });
     await expect.poll(() => steamSwitch.getAttribute("aria-checked")).toBe("true");
     await steamSwitch.click();
     await expect.poll(() => steamSwitch.getAttribute("aria-checked")).toBe("false");

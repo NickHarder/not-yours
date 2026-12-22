@@ -15,6 +15,7 @@ function reading(overrides: Partial<PageReading>): PageReading {
     storeId: "steam",
     kind: "game",
     title: "Example Dungeon",
+    button: document.createElement("button"),
     anchor: document.createElement("div"),
     buyPrice: { currencySymbol: "$", minorUnits: 2499 },
     rentPrice: null,

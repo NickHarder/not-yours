@@ -24,7 +24,12 @@ const BUILT_EXTENSION_FOLDER = join(REPOSITORY_ROOT, "dist");
 async function bundleScript(entryFileName: string, builtFileName: string): Promise<void> {
   const bundle = await rolldown({ input: join(SOURCE_FOLDER, entryFileName) });
   try {
-    await bundle.write({ file: join(BUILT_EXTENSION_FOLDER, builtFileName), format: "iife" });
+    // The package leaves the comments in the repository; its code stays readable for review.
+    await bundle.write({
+      file: join(BUILT_EXTENSION_FOLDER, builtFileName),
+      format: "iife",
+      comments: false,
+    });
   } finally {
     await bundle.close();
   }

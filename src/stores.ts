@@ -19,6 +19,8 @@ export interface PageReading {
   readonly kind: ItemKind;
   /** The item's title, for the copy-you-keep search; null when the page has none. */
   readonly title: string | null;
+  /** The Buy button, which the line must stay clear of. */
+  readonly button: Element;
   /** The element the line goes right after. */
   readonly anchor: Element;
   readonly buyPrice: Money | null;
@@ -233,6 +235,7 @@ function buttonRowRule(store: ButtonRowStore): StoreRule {
         storeId: store.id,
         kind,
         title: wordsAt(document, store.titleSelectors),
+        button: buyButton,
         anchor,
         buyPrice: lastMoneyIn(buyWords) ?? moneyIn(priceNear),
         rentPrice: rentButton === undefined ? null : lastMoneyIn(wordsOf(rentButton)),
@@ -310,7 +313,9 @@ const STEAM_RULE: StoreRule = {
       return {
         storeId: "steam",
         kind: "game",
-        title: wordsAt(document, ["#appHubAppName", ".apphub_AppName", "h2.pageheader"]),
+        // A bundle's name finds nothing on another store.
+        title: wordsAt(document, ["#appHubAppName", ".apphub_AppName"]),
+        button,
         anchor,
         buyPrice,
         rentPrice: null,
@@ -390,6 +395,7 @@ const AMAZON_BOOKS_RULE: StoreRule = {
       storeId: kind === "ebook" ? "kindle" : "audible",
       kind,
       title: wordsAt(document, ["#productTitle", "#ebooksProductTitle", "#title"]),
+      button: oneClick,
       anchor,
       buyPrice: lastMoneyIn(wordsOf(oneClick)) ?? moneyIn(priceWords),
       rentPrice: null,
@@ -422,20 +428,6 @@ const STORE_RULES: readonly StoreRule[] = [
       '[class*="action-box"]',
     ],
     titleSelectors: ['[data-automation-id="title"]', "h1"],
-    priceSelectors: [],
-    drmFreeWords: null,
-  }),
-  buttonRowRule({
-    id: "apple-tv",
-    hosts: ["tv.apple.com"],
-    pathFits: (path) => /\/(movie|show|episode)\//.test(path),
-    kindOf: () => "film",
-    scopeSelectors: ["main"],
-    buyWords: /^buy\b/i,
-    rentWords: /^rent\b/i,
-    priceIsOnButton: true,
-    anchorSelectors: [],
-    titleSelectors: ['[data-testid="product-title"]', "h1"],
     priceSelectors: [],
     drmFreeWords: null,
   }),

@@ -8,7 +8,9 @@
  * It keeps nothing, reads nothing it doesn't draw from, and sends nothing anywhere.
  */
 import { type LabelView, labelView } from "./label-view.ts";
+import { PAGE_STATUS_QUESTION, type PageStatus } from "./page-status.ts";
 import { labelsStore, SETTINGS_KEY, type Settings, settingsFrom } from "./settings.ts";
+import type { StoreId } from "./store-ids.ts";
 import { LABEL_TAG, readStorePage } from "./stores.ts";
 
 /** How long the page must be still before it is read again, in milliseconds. */
@@ -21,14 +23,14 @@ const LONGEST_WAIT_MILLISECONDS = 2000;
 const NARROWEST_LINE_PIXELS = 220;
 
 /** A store that keeps taking the line away gets its way: the most times it is drawn at one address. */
-const MOST_DRAWS_PER_ADDRESS = 20;
+const MOST_DRAWS_PER_ADDRESS = 10;
 
 /**
  * The line's look, in the family's tokens with Not Yours's slate. It carries its own cream
  * ground, so it reads the same on a store's white page and on Steam's or PlayStation's dark one.
  */
 const LABEL_STYLE = `
-:host { all: initial; display: block; margin: 10px 0; max-width: 36rem; }
+:host { all: initial; display: block; position: relative; z-index: 1; margin: 10px 0; max-width: 576px; }
 .label {
   --ground: #f5f1e8; --ink: #1f2430; --muted: #4f5361; --accent: #4a5568;
   font: 13px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -156,11 +158,26 @@ function hasRoomAfter(candidate: Element): boolean {
     : !/grid|table$|table-row/.test(display);
 }
 
+/** The space the line keeps from the Buy button, in pixels. */
+const CLEAR_OF_BUTTON_PIXELS = 10;
+
+/** Move the line down when the store's Buy button hangs below its box, as Steam's does. */
+function keepClearOf(button: Element, line: HTMLElement): void {
+  const overlap = button.getBoundingClientRect().bottom - line.getBoundingClientRect().top;
+  if (overlap > -CLEAR_OF_BUTTON_PIXELS) {
+    const margin = Number.parseFloat(getComputedStyle(line).marginTop);
+    line.style.marginTop = `${Math.ceil(margin + overlap + CLEAR_OF_BUTTON_PIXELS)}px`;
+  }
+}
+
 /** The settings, read once and kept up to date. */
 let settings: Settings | null = null;
 
 /** The line on the page now, and the words it carries. */
 let drawnLine: { readonly host: HTMLElement; readonly fingerprint: string } | null = null;
+
+/** The store whose item the page sells, labelled or not, for the popup. */
+let storeHere: StoreId | null = null;
 
 /** How many times the line was drawn at the address the tab shows. */
 let draws = { address: "", count: 0 };
@@ -171,9 +188,10 @@ function drawForThisPage(): void {
     return;
   }
   const reading = readStorePage(document, location.href, isShown, hasRoomAfter);
+  storeHere = reading?.storeId ?? null;
   const wanted =
     reading !== null && labelsStore(settings, reading.storeId)
-      ? { anchor: reading.anchor, view: labelView(reading, settings) }
+      ? { ...reading, view: labelView(reading, settings) }
       : null;
   const fingerprint = wanted === null ? "" : fingerprintOf(wanted.view);
   const isRight =
@@ -197,6 +215,7 @@ function drawForThisPage(): void {
   draws.count += 1;
   drawnLine = { host: buildLabel(wanted.view), fingerprint };
   wanted.anchor.after(drawnLine.host);
+  keepClearOf(wanted.button, drawnLine.host);
 }
 
 /** The pending read, if the page changed recently. */
@@ -246,6 +265,16 @@ chrome.storage.local.get(SETTINGS_KEY).then(
     console.error("Not Yours could not read its settings:", error);
   },
 );
+
+chrome.runtime.onMessage.addListener((question: unknown, _sender, answer) => {
+  if (question === PAGE_STATUS_QUESTION) {
+    const status: PageStatus = {
+      storeId: storeHere,
+      isLabeled: drawnLine?.host.isConnected === true,
+    };
+    answer(status);
+  }
+});
 
 chrome.storage.onChanged.addListener((changes, areaName) => {
   const changed = changes[SETTINGS_KEY];

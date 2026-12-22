@@ -2,7 +2,7 @@
 :root {
   --ground: #f5f1e8;
   --ink: #1f2430;
-  --muted: #5d616d;
+  --muted: #666a76;
   --hairline: #e4ded1;
   --accent: #4a5568;
   color-scheme: light dark;
@@ -62,12 +62,6 @@ strong {
 a {
   color: var(--accent);
 }
-kbd {
-  font: inherit;
-  padding: 0 0.3rem;
-  border: 1px solid var(--hairline);
-  border-radius: 0.25rem;
-}
 /* A sample of the line, as it appears under a Buy button. */
 .sample {
   margin: 1rem 0;
@@ -108,4 +102,20 @@ kbd {
 }
 .sample .line strong {
   color: #1f2430;
+}
+.action {
+  display: inline-block;
+  padding: 0.5rem 1.25rem;
+  border-radius: 2rem;
+  background: var(--accent);
+  color: var(--ground);
+  font-weight: 600;
+  text-decoration: none;
+}
+a:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+li + li {
+  margin-top: 0.4rem;
 }

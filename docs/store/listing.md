@@ -17,7 +17,7 @@ On most digital stores, Buy gets you a license, not a copy. Not Yours says so un
 - Links to a search for a DRM-free copy you can keep: GOG for games, ebooks.com for books, Libro.fm for audiobooks.
 - On films, how many rentals the purchase costs.
 - Quiet on free games, print books and music files, and softer on ebooks sold without DRM.
-- Works on Kindle, Audible, Prime Video, Apple TV, Google Play, Fandango at Home, Steam, PlayStation Store and Xbox. Turn off any store from the toolbar.
+- Works on Kindle, Audible, Prime Video, Google Play, Fandango at Home, Steam, PlayStation Store and Xbox. Turn off any store from the toolbar.
 
 Not Yours never blocks or delays a purchase. It keeps only its switches, has no server and makes no network requests. Nothing leaves your browser.
 
@@ -35,7 +35,7 @@ to a DRM-free alternative where one may exist.
 - **storage**: keeps the person's switches (on or off, which stores, the link and the rental count)
   in local storage on the device.
 - **Host access through content scripts** on www.amazon.com, www.primevideo.com, www.audible.com,
-  tv.apple.com, play.google.com, athome.fandango.com, store.steampowered.com,
+  play.google.com, athome.fandango.com, store.steampowered.com,
   store.playstation.com and www.xbox.com: to read the item's format, title and Buy and Rent buttons
   on those stores' pages, and draw the line under the Buy button. No other site is read.
 

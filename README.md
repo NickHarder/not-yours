@@ -8,7 +8,7 @@ quiet change to the page, made on your device.
 
 ## What it does
 
-- On Kindle, Audible, Prime Video, Apple TV, Google Play, Fandango at Home, Steam, PlayStation
+- On Kindle, Audible, Prime Video, Google Play, Fandango at Home, Steam, PlayStation
   Store and Xbox, one line right after the purchase area of a paid digital item.
 - **Why?** at the end of the line opens two sentences in place: what the license means, and a real
   case of a store taking things back.
